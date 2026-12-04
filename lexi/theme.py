@@ -303,7 +303,7 @@ def apply(root: tk.Tk, name: str) -> dict:
                     font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"))
 
     style.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["text"],
-                    bordercolor=p["border_strong"], lightcolor=p["field"], darkcolor=p["field"], rowheight=px(26))
+                    bordercolor=p["border_strong"], lightcolor=p["field"], darkcolor=p["field"], rowheight=px(23))
     style.map("Treeview", background=[("selected", p["select"])], foreground=[("selected", p["select_text"])])
     style.configure("Treeview.Heading", background=p["heading"], foreground=p["text"], bordercolor=p["border"],
                     lightcolor=p["heading"], darkcolor=p["heading"], relief="flat", padding=px(6, 5),

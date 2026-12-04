@@ -9,7 +9,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 from . import APP_NAME, theme
 from .theme import px
@@ -51,14 +51,14 @@ class App:
         self.filter_key = "all"
         self.state = ("state.idle", {})
 
-        root.minsize(px(1040), px(700))
+        root.minsize(px(980), px(620))
         if self.s.geometry:
             try:
                 root.geometry(self.s.geometry)
             except tk.TclError:
                 pass
         else:
-            root.geometry(f"{px(1200)}x{px(760)}")
+            root.geometry(f"{px(1180)}x{px(640)}")
         icon = _resource("assets/lexi.ico")
         if sys.platform == "win32" and icon.exists():
             try:
@@ -106,7 +106,7 @@ class App:
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
 
-        top = ttk.Frame(root, padding=px(14, 12, 14, 6))
+        top = ttk.Frame(root, padding=px(14, 10, 14, 4))
         top.grid(row=0, column=0, sticky="ew")
         top.columnconfigure(1, weight=1)
         ttk.Label(top, text=t("top.folder")).grid(row=0, column=0, padx=px(0, 8))
@@ -137,7 +137,7 @@ class App:
         self.notebook.grid(row=0, column=0, sticky="ns")
         self._results(body).grid(row=0, column=1, sticky="nsew", padx=px(14, 0))
 
-        bottom = ttk.Frame(root, padding=px(14, 6, 14, 12))
+        bottom = ttk.Frame(root, padding=px(14, 4, 14, 10))
         bottom.grid(row=2, column=0, sticky="ew")
         bottom.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(bottom, mode="determinate")
@@ -166,8 +166,6 @@ class App:
         f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
-        ttk.Label(f, text=t("providers.help"), justify="left", style="Muted.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=px(0, 8))
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
@@ -188,9 +186,9 @@ class App:
         ttk.Button(side, text=t("btn.down"), command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=px(0, 14))
         ttk.Button(side, text=t("btn.recommended"), command=self._reset_providers).grid(row=2, column=0, sticky="ew")
 
-        self.v_note.set("")
-        ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=px(420), justify="left").grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=px(6, 10))
+        self.v_note.set(t("providers.help"))
+        ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=px(440), justify="left").grid(
+            row=2, column=0, columnspan=2, sticky="nw", pady=px(6, 6))
 
         ttk.Label(f, text=t("providers.mode"), style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
         mode = MODE_KEYS.index(self.s.mode) if self.s.mode in MODE_KEYS else 0
@@ -206,10 +204,14 @@ class App:
         save.grid(row=0, column=0, sticky="ew")
         ttk.Checkbutton(save, text=t("files.lrc"), variable=self.v_lrc).pack(anchor="w")
         ttk.Checkbutton(save, text=t("files.elrc"), variable=self.v_elrc).pack(anchor="w")
-        ttk.Label(save, text=t("files.txt"), style="Surface.TLabel").pack(anchor="w", pady=px(6, 0))
-        for key in TXT_KEYS:
-            ttk.Radiobutton(save, text=t(f"txt.{key}"), value=key, variable=self.v_txt).pack(anchor="w", padx=px(12, 0))
-        ttk.Checkbutton(save, text=t("files.gaps"), variable=self.v_gaps).pack(anchor="w", pady=px(6, 0))
+        txt = ttk.Frame(save, style="Surface.TFrame")
+        txt.pack(fill="x", pady=px(4, 2))
+        txt.columnconfigure(1, weight=1)
+        ttk.Label(txt, text=t("files.txt"), style="Surface.TLabel").grid(row=0, column=0, padx=px(0, 8))
+        self.cb_txt = self._combo(txt, [t(f"txt.{k}") for k in TXT_KEYS], TXT_KEYS.index(self.v_txt.get()),
+                                  lambda: self.v_txt.set(TXT_KEYS[max(0, self.cb_txt.current())]), width=10)
+        self.cb_txt.grid(row=0, column=1, sticky="ew")
+        ttk.Checkbutton(save, text=t("files.gaps"), variable=self.v_gaps).pack(anchor="w", pady=px(2, 0))
         ttk.Checkbutton(save, text=t("files.instrumental"), variable=self.v_instr).pack(anchor="w")
 
         ex = ttk.LabelFrame(f, text=t("files.existing"), padding=px(10, 4, 10, 8))
@@ -269,20 +271,38 @@ class App:
                                      self._change_filter, width=14)
         self.cb_filter.pack(side="left", padx=px(6, 12))
 
-        cols = (("file", "col.song", 250), ("result", "col.result", 165), ("provider", "col.provider", 90),
-                ("timing", "col.timing", 120), ("details", "col.details", 120))
+        # Fixed columns are as wide as their longest possible text; song and details share the rest.
+        body = tkfont.nametofont("TkDefaultFont")
+        head = tkfont.Font(family=body.actual("family"), size=10, weight="bold")
+        def fit(label, values):
+            return max([head.measure(t(label))] + [body.measure(v) for v in values]) + px(26)
+        statuses = ("saved", "instrumental", "not found", "skipped", "error")
+        cols = (
+            ("file", "col.song", px(220), False),
+            ("result", "col.result", fit("col.result", [t(f"status.{k}") for k in statuses]), False),
+            ("provider", "col.provider", fit("col.provider", [p.name for p in all_providers()]), False),
+            ("timing", "col.timing", fit("col.timing", [t(f"sync.{k}") for k in ("word", "line", "plain")]), False),
+            ("details", "col.details", px(160), False),
+            ("folder", "col.folder", px(200), True),
+        )
         self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings")
-        for key, label, width in cols:
+        for key, label, width, stretch in cols:
             self.rtree.heading(key, text=t(label))
-            self.rtree.column(key, width=px(width), minwidth=px(60), stretch=key in ("file", "details"))
+            self.rtree.column(key, width=width, minwidth=px(40), stretch=stretch)
         self.rtree.grid(row=1, column=0, sticky="nsew")
         sb = ttk.Scrollbar(f, orient="vertical", command=self.rtree.yview)
         sb.grid(row=1, column=1, sticky="ns")
-        self.rtree.configure(yscrollcommand=sb.set)
+        hsb = ttk.Scrollbar(f, orient="horizontal", command=self.rtree.xview)
+        hsb.grid(row=2, column=0, sticky="ew")
+        self.rtree.configure(yscrollcommand=sb.set, xscrollcommand=hsb.set)
         self.rtree.bind("<Double-1>", self._open_row)
-        self.log = tk.Text(f, height=5, wrap="word", state="disabled", relief="flat", borderwidth=0,
+        self.rtree.bind("<Motion>", self._hover_cell)
+        self.rtree.bind("<Leave>", lambda e: self._hide_tip())
+        self._tip = None
+        self._tip_cell = None
+        self.log = tk.Text(f, height=4, wrap="word", state="disabled", relief="flat", borderwidth=0,
                            font="TkDefaultFont", padx=px(8), pady=px(6), highlightthickness=1)
-        self.log.grid(row=2, column=0, columnspan=2, sticky="ew", pady=px(8, 0))
+        self.log.grid(row=3, column=0, columnspan=2, sticky="ew", pady=px(8, 0))
         return f
 
     # ------------------------------------------------------------ providers
@@ -317,7 +337,7 @@ class App:
 
     def _show_note(self, _event=None):
         sel = self.ptree.selection()
-        self.v_note.set(t(f"note.{sel[0]}") if sel else "")
+        self.v_note.set(t(f"note.{sel[0]}") if sel else t("providers.help"))
 
     def _move(self, delta: int):
         sel = self.ptree.selection()
@@ -512,9 +532,11 @@ class App:
     def _add_row(self, ev: Event):
         folder = self.v_folder.get()
         try:
-            shown = str(ev.path.relative_to(folder))
+            shown = str(ev.path.parent.relative_to(folder))
         except ValueError:
-            shown = ev.path.name
+            shown = str(ev.path.parent)
+        if shown == ".":
+            shown = ""
         iid = str(len(self.rows))
         self.rows[iid] = (ev, shown)
         self.counts[ev.status] = self.counts.get(ev.status, 0) + 1
@@ -526,7 +548,8 @@ class App:
         ev, shown = self.rows[iid]
         stripe = ("odd",) if len(self.rtree.get_children()) % 2 else ()
         self.rtree.insert("", "end", iid=iid, tags=(ev.status, *stripe),
-                          values=(shown, t(f"status.{ev.status}"), ev.provider, _sync_text(ev.sync), ev.detail))
+                          values=(ev.path.name, t(f"status.{ev.status}"), ev.provider, _sync_text(ev.sync), ev.detail,
+                                  shown))
 
     def _visible(self, ev: Event) -> bool:
         wanted = dict(FILTERS)[self.filter_key]
@@ -537,6 +560,7 @@ class App:
         self._refilter()
 
     def _refilter(self):
+        self._hide_tip()
         self.rtree.delete(*self.rtree.get_children())
         for iid, (ev, _) in self.rows.items():
             if self._visible(ev):
@@ -559,6 +583,40 @@ class App:
         saved = counts.get("saved", 0) + counts.get("instrumental", 0)
         self._show_state("state.stopped" if stopped else "state.done", saved=saved,
                          not_found=counts.get("not found", 0))
+
+    def _hover_cell(self, event):
+        """Shows the whole text of a cell that does not fit its column."""
+        row = self.rtree.identify_row(event.y)
+        col = self.rtree.identify_column(event.x)
+        cell = (row, col)
+        if cell == self._tip_cell:
+            return
+        self._hide_tip()
+        self._tip_cell = cell
+        if not row or not col:
+            return
+        text = str(self.rtree.set(row, col))
+        width = self.rtree.column(col, "width")
+        if not text or tkfont.nametofont("TkDefaultFont").measure(text) <= width - px(8):
+            return
+        tip = tk.Toplevel(self.root)
+        tip.wm_overrideredirect(True)
+        tk.Label(tip, text=text, justify="left", wraplength=px(560), padx=px(8), pady=px(4),
+                 background=self.palette["surface"], foreground=self.palette["text"],
+                 highlightthickness=1, highlightbackground=self.palette["border_strong"],
+                 font="TkDefaultFont").pack()
+        tip.update_idletasks()
+        # Keep it inside the window, so it never runs off the right edge.
+        right = self.root.winfo_rootx() + self.root.winfo_width()
+        x = max(self.root.winfo_rootx(), min(event.x_root + px(14), right - tip.winfo_reqwidth() - px(4)))
+        tip.wm_geometry(f"+{x}+{event.y_root + px(18)}")
+        self._tip = tip
+
+    def _hide_tip(self):
+        if self._tip is not None:
+            self._tip.destroy()
+            self._tip = None
+        self._tip_cell = None
 
     def _open_row(self, _event):
         sel = self.rtree.selection()
