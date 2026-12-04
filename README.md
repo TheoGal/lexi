@@ -22,7 +22,7 @@ saves the lyrics as files your player can use.
 
 ## Use
 
-1. Download `Lexi.exe` from [Releases](../../releases).
+1. Download [Lexi.exe](https://github.com/TheoGal/lexi/releases/latest/download/Lexi.exe) from the [latest release](https://github.com/TheoGal/lexi/releases/latest).
 2. Pick your music folder, choose providers and file types, press **Start**.
 
 Lyrics are saved next to each song with the same name (`Song.flac` gets
@@ -72,7 +72,7 @@ lyrics.ovh, stixoi.info (ελληνικά) και Genie Music (κορεάτικ�
 
 ### Χρήση
 
-1. Κατεβάστε το `Lexi.exe` από τα [Releases](../../releases).
+1. Κατεβάστε το [Lexi.exe](https://github.com/TheoGal/lexi/releases/latest/download/Lexi.exe) από την [τελευταία έκδοση](https://github.com/TheoGal/lexi/releases/latest).
 2. Επιλέξτε τον φάκελο μουσικής, τους παρόχους και τα αρχεία που θέλετε και πατήστε **Έναρξη**.
 
 Οι στίχοι αποθηκεύονται δίπλα σε κάθε τραγούδι με το ίδιο όνομα (το `Song.flac`
