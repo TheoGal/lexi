@@ -13,7 +13,6 @@ from .providers import Options, Provider
 
 MODES = {
     "priority": "Priority (first provider that has lyrics wins)",
-    "rotation": "Rotation (spread lookups over providers)",
     "best": "Best sync level (keep looking for word-by-word)",
 }
 DEFAULT_COOLDOWN = 60.0
@@ -42,16 +41,7 @@ class Engine:
         self.prefer_uncensored = prefer_uncensored
         self.log = log or (lambda msg: None)
         self._lock = threading.Lock()
-        self._cursor = 0
         self._cooldown: dict[str, float] = {}
-
-    def _ordered(self) -> list[Provider]:
-        if self.mode != "rotation" or not self.providers:
-            return list(self.providers)
-        with self._lock:
-            start = self._cursor % len(self.providers)
-            self._cursor = (start + 1) % len(self.providers)
-        return self.providers[start:] + self.providers[:start]
 
     def _cooling(self, p: Provider) -> bool:
         with self._lock:
@@ -86,7 +76,7 @@ class Engine:
     def find(self, track: TrackInfo) -> Result:
         result = Result()
         if self.mode != "best":
-            for p in self._ordered():
+            for p in self.providers:
                 lyrics = self._ask(p, track, result)
                 if lyrics is not None:
                     result.lyrics, result.provider = lyrics, p.name
@@ -94,7 +84,7 @@ class Engine:
             return result
 
         best_rank = None
-        for p in self._ordered():
+        for p in self.providers:
             if best_rank is not None and (p.best_sync, False) >= best_rank:
                 continue  # cannot beat what we already have
             lyrics = self._ask(p, track, result)

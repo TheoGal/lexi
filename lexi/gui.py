@@ -19,7 +19,7 @@ from .providers import DEFAULT_ENABLED, all_providers
 from .settings import ProviderSetting, Settings
 
 PROVIDERS = {p.id: p for p in all_providers()}
-MODE_KEYS = ["priority", "rotation", "best"]
+MODE_KEYS = ["priority", "best"]
 THEME_KEYS = ["light", "dark"]
 TXT_KEYS = ["never", "fallback", "always"]
 FILTERS = [("all", None), ("saved", {"saved", "instrumental"}), ("not_found", {"not found"}),
