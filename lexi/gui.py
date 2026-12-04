@@ -102,7 +102,7 @@ class App:
         top.columnconfigure(1, weight=1)
         ttk.Label(top, text="Music folder").grid(row=0, column=0, padx=(0, 8))
         ttk.Entry(top, textvariable=self.v_folder).grid(row=0, column=1, sticky="ew")
-        ttk.Button(top, text="Browse...", command=self._browse).grid(row=0, column=2, padx=8)
+        ttk.Button(top, text="Browse...", command=self._browse, style="Bar.TButton").grid(row=0, column=2, padx=8)
         ttk.Checkbutton(top, text="Include subfolders", variable=self.v_recursive,
                         style="Top.TCheckbutton").grid(row=0, column=3)
         ttk.Label(top, text="Theme").grid(row=0, column=4, padx=(24, 6))
@@ -128,7 +128,7 @@ class App:
         self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 12))
         self.b_start = ttk.Button(bottom, text="Start", command=self._start, style="Accent.TButton")
         self.b_start.grid(row=0, column=1)
-        self.b_stop = ttk.Button(bottom, text="Stop", command=self._stop, state="disabled")
+        self.b_stop = ttk.Button(bottom, text="Stop", command=self._stop, state="disabled", style="Bar.TButton")
         self.b_stop.grid(row=0, column=2, padx=(8, 0))
         ttk.Label(bottom, textvariable=self.v_status, style="Status.TLabel").grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
@@ -151,10 +151,11 @@ class App:
         self.ptree.bind("<<TreeviewSelect>>", self._show_note)
 
         side = ttk.Frame(f, style="Surface.TFrame")
-        side.grid(row=1, column=1, sticky="n", padx=(8, 0))
-        ttk.Button(side, text="Up", width=11, command=lambda: self._move(-1)).pack(pady=(0, 4))
-        ttk.Button(side, text="Down", width=11, command=lambda: self._move(1)).pack(pady=(0, 12))
-        ttk.Button(side, text="Recommended", width=11, command=self._reset_providers).pack()
+        side.grid(row=1, column=1, sticky="n", padx=(10, 0))
+        side.columnconfigure(0, weight=1)
+        ttk.Button(side, text="Up", command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        ttk.Button(side, text="Down", command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        ttk.Button(side, text="Recommended", command=self._reset_providers).grid(row=2, column=0, sticky="ew")
 
         self.v_note = tk.StringVar(value="")
         ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=420, justify="left").grid(

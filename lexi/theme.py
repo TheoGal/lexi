@@ -101,6 +101,82 @@ def _indicator(root, key, size, behind, kind, on, p, disabled=False):
     return img
 
 
+def _rounded(root, key, size, radius, fill, border, behind, top_only=False, open_bottom=False, bw=1.0):
+    """A small rounded box image; ttk stretches its middle to fit the widget."""
+    if key in _IMAGES:
+        return _IMAGES[key]
+    w = h = size
+    img = tk.PhotoImage(master=root, width=w, height=h)
+    fill, border, behind = _hex(fill), _hex(border), _hex(behind)
+    extra = radius + 2 if open_bottom else 0
+    cx, cy = (w - 1) / 2, (h - 1 + extra) / 2
+    hw, hh = w / 2 - 0.5, (h + extra) / 2 - 0.5
+    for y in range(h):
+        row = []
+        transparent = []
+        for x in range(w):
+            r = radius if (not top_only or y < cy) else 0.0
+            qx = abs(x - cx) - (hw - r)
+            qy = abs(y - cy) - (hh - r)
+            d = (max(qx, 0) ** 2 + max(qy, 0) ** 2) ** 0.5 + min(max(qx, qy), 0) - r
+            cover = max(0.0, min(1.0, 0.5 - d))
+            if cover <= 0:
+                row.append(behind)
+                transparent.append(x)
+                continue
+            edge = max(0.0, min(1.0, 0.5 - (abs(d + bw / 2) - bw / 2)))
+            row.append(_mix(behind, _mix(fill, border, edge), cover))
+        img.put("{" + " ".join("#%02x%02x%02x" % c for c in row) + "}", to=(0, y))
+        for x in transparent:
+            img.transparency_set(x, y, True)
+    _IMAGES[key] = img
+    return img
+
+
+def _button_elements(root, style, name, p, scale):
+    r = round(6 * scale)
+    size = 2 * r + 6
+    variants = (
+        ("TButton", "surface", p["surface"], p["button"], p["button_hover"], p["button_press"], p["border_strong"]),
+        ("Bar.TButton", "bar", p["bg"], p["button"], p["button_hover"], p["button_press"], p["border_strong"]),
+        ("Accent.TButton", "accent", p["bg"], p["accent"], p["accent_hover"], p["accent_hover"], p["accent"]),
+    )
+    for style_name, place, behind, fill, hover, press, border in variants:
+        element = f"Lexi.button.{place}.{name}"
+        def img(f, b, tag):
+            return _rounded(root, f"{element}.{tag}", size, r, f, b, behind)
+        if element not in style.element_names():
+            style.element_create(
+                element, "image", img(fill, border, "normal"),
+                ("disabled", img(p["bg"] if place != "surface" else p["surface"], p["border"], "disabled")),
+                ("pressed", img(press, border, "pressed")),
+                ("active", img(hover, border, "active")),
+                ("focus", img(fill, p["accent"] if place != "accent" else border, "focus")),
+                border=r + 2, padding=2, sticky="nsew")
+        style.layout(style_name, [(element, {"sticky": "nswe", "children": [
+            ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
+        # Corners are transparent and show the widget background: match what is behind.
+        style.configure(style_name, background=behind)
+        style.map(style_name, background=[("disabled", behind), ("pressed", behind), ("active", behind)])
+
+
+def _tab_elements(root, style, name, p, scale):
+    r = round(6 * scale)
+    size = 2 * r + 8
+    element = f"Lexi.tab.{name}"
+    def img(f, b, tag):
+        return _rounded(root, f"{element}.{tag}", size, r, f, b, p["bg"], top_only=True, open_bottom=True)
+    if element not in style.element_names():
+        style.element_create(
+            element, "image", img(p["tab"], p["border"], "normal"),
+            ("selected", img(p["surface"], p["border_strong"], "selected")),
+            ("active", img(p["button_hover"], p["border"], "active")),
+            border=(r + 2, r + 2, r + 2, 2), padding=0, sticky="nsew")
+    style.layout("TNotebook.Tab", [(element, {"sticky": "nswe", "children": [
+        ("Notebook.padding", {"side": "top", "sticky": "nswe", "children": [
+            ("Notebook.label", {"side": "top", "sticky": ""})]})]})])
+
+
 def _indicator_elements(root, style, name, p):
     size = max(14, round(16 * root.winfo_fpixels("1i") / 96))
     for kind, widget in (("check", "Checkbutton"), ("radio", "Radiobutton")):
@@ -194,8 +270,9 @@ def apply(root: tk.Tk, name: str) -> dict:
     root.option_add("*TCombobox*Listbox.selectForeground", p["select_text"])
     root.option_add("*TCombobox*Listbox.font", "TkDefaultFont")
 
-    style.configure("TNotebook", background=p["bg"], bordercolor=p["border"], lightcolor=p["surface"],
-                    darkcolor=p["surface"], tabmargins=(0, 0, 0, 0))
+    style.configure("TNotebook", background=p["bg"], bordercolor=p["border_strong"], lightcolor=p["surface"],
+                    darkcolor=p["surface"], tabmargins=(0, 0, 0, 0), tabposition="nw")
+    style.configure("TNotebook.Tab", padding=(16, 6))
     style.configure("TNotebook.Tab", background=p["tab"], foreground=p["muted"], bordercolor=p["border"],
                     lightcolor=p["tab"], darkcolor=p["tab"], padding=(16, 6))
     style.map("TNotebook.Tab",
@@ -203,7 +280,8 @@ def apply(root: tk.Tk, name: str) -> dict:
               lightcolor=[("selected", p["surface"])],
               darkcolor=[("selected", p["surface"])],
               foreground=[("selected", p["text"])],
-              expand=[("selected", (0, 2, 0, 0))])
+              padding=[("selected", (16, 6))],
+              expand=[("selected", (0, 0, 0, 0))])
 
     style.configure("TLabelframe", background=p["surface"], bordercolor=p["border"],
                     lightcolor=p["surface"], darkcolor=p["surface"], relief="solid")
@@ -225,4 +303,7 @@ def apply(root: tk.Tk, name: str) -> dict:
                     arrowcolor=p["muted"], gripcount=0)
     style.map("Vertical.TScrollbar", background=[("active", p["button_hover"])])
     style.configure("TSeparator", background=p["border"])
+    scale = root.winfo_fpixels("1i") / 96
+    _button_elements(root, style, name, p, scale)
+    _tab_elements(root, style, name, p, scale)
     return p
