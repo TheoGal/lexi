@@ -18,7 +18,7 @@ lyrics.ovh, stixoi.info (Greek) and Genie Music (Korean).
 
 Most lyrics tools don't care about Greek music. They search a couple of
 international databases, find nothing for a lot of Greek songs, and none of
-them use stixoi.info. Lexi asks eleven sources, including stixoi.info, and
+them use stixoi.info. Lexi asks 13 sources, including stixoi.info, and
 saves the lyrics as files your player can use.
 
 ## Use
@@ -68,7 +68,7 @@ lyrics.ovh, stixoi.info (ελληνικά) και Genie Music (κορεάτικ�
 
 Τα περισσότερα προγράμματα στίχων δεν νοιάζονται για την ελληνική μουσική.
 Ψάχνουν σε δυο-τρεις διεθνείς βάσεις, δεν βρίσκουν τίποτα για πολλά ελληνικά
-τραγούδια, και κανένα δεν χρησιμοποιεί το stixoi.info. Το Lexi ρωτάει έντεκα
+τραγούδια, και κανένα δεν χρησιμοποιεί το stixoi.info. Το Lexi ρωτάει 13
 πηγές, μαζί και το stixoi.info, και αποθηκεύει τους στίχους σε αρχεία που
 διαβάζει το πρόγραμμα αναπαραγωγής σας.
 
