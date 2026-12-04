@@ -13,7 +13,7 @@ class LyricsOvh(Provider):
     id = "lyrics.ovh"
     name = "lyrics.ovh"
     best_sync = Sync.PLAIN
-    note = "Plain lyrics only"
+    note = "Plain lyrics only, a last fallback for songs nobody has synced"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         if not track.has_artist:

@@ -25,7 +25,7 @@ class Stixoi(Provider):
     id = "stixoi"
     name = "stixoi.info"
     best_sync = Sync.PLAIN
-    note = "Greek lyrics, plain text only"
+    note = "Greek songs only, plain text. Titles must be in Greek to match"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         title = clean_title(track.title)

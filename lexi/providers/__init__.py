@@ -29,20 +29,21 @@ def all_providers() -> list[Provider]:
     from . import (binilyrics, genie, kugou, lrclib, lrcmux, lrcred, lyricsovh, netease,
                    qqmusic, stixoi, unison)
 
+    # Recommended order: widest coverage first, niche catalogs last.
     return [
-        lrclib.Lrclib(),
         lrcmux.Lrcmux(),
-        lrcred.LrcRed(),
-        unison.Unison(),
-        binilyrics.BiniLyrics(),
+        lrclib.Lrclib(),
         netease.NetEase(),
         kugou.KuGou(),
         qqmusic.QQMusic(),
+        unison.Unison(),
+        lrcred.LrcRed(),
+        binilyrics.BiniLyrics(),
+        lyricsovh.LyricsOvh(),
         stixoi.Stixoi(),
         genie.Genie(),
-        lyricsovh.LyricsOvh(),
     ]
 
 
-DEFAULT_ENABLED = {"lrclib", "lrcmux", "lrc.red", "unison", "binilyrics", "netease", "stixoi",
-                   "lyrics.ovh"}
+DEFAULT_ENABLED = {"lrcmux", "lrclib", "netease", "kugou", "qqmusic", "unison", "lrc.red",
+                   "binilyrics", "lyrics.ovh", "stixoi"}

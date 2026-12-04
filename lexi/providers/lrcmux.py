@@ -13,7 +13,7 @@ class Lrcmux(Provider):
     id = "lrcmux"
     name = "lrcmux"
     best_sync = Sync.WORD
-    note = "Combines Genius, Deezer, KuGou, LRCLIB, NetEase and YouTube Music"
+    note = "Widest coverage: one request searches Genius, Deezer, KuGou, LRCLIB, NetEase and YouTube Music"
 
     def __init__(self, base_url: str = BASE_URL, sources: list[str] | None = None):
         self.base_url = base_url.rstrip("/")

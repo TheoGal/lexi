@@ -103,7 +103,7 @@ class App:
         pane = ttk.PanedWindow(root, orient="horizontal")
         pane.grid(row=1, column=0, sticky="nsew", padx=14, pady=6)
 
-        left = ttk.Notebook(pane, width=430)
+        left = ttk.Notebook(pane, width=450)
         left.add(self._providers_tab(left), text="Providers")
         left.add(self._files_tab(left), text="Files")
         left.add(self._matching_tab(left), text="Matching")
@@ -125,13 +125,13 @@ class App:
         f = ttk.Frame(parent, padding=12)
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
-        ttk.Label(f, text="Click a row's first column to switch it on or off.\nThe order decides who is asked first.",
+        ttk.Label(f, text="Click a row's first column to switch it on or off.\nThe order decides who is asked first. Recommended\nputs the widest coverage first.",
                   justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
-        for col, text, width, anchor in (("on", "On", 44, "center"), ("name", "Provider", 130, "w"),
-                                         ("timing", "Best timing", 120, "w")):
+        for col, text, width, anchor in (("on", "On", 38, "center"), ("name", "Provider", 108, "w"),
+                                         ("timing", "Best timing", 112, "w")):
             self.ptree.heading(col, text=text)
             self.ptree.column(col, width=width, anchor=anchor, stretch=col == "timing")
         self.ptree.grid(row=1, column=0, sticky="nsew")
@@ -141,9 +141,9 @@ class App:
 
         side = ttk.Frame(f)
         side.grid(row=1, column=1, sticky="n", padx=(8, 0))
-        ttk.Button(side, text="Up", width=8, command=lambda: self._move(-1)).pack(pady=(0, 4))
-        ttk.Button(side, text="Down", width=8, command=lambda: self._move(1)).pack(pady=(0, 12))
-        ttk.Button(side, text="Reset", width=8, command=self._reset_providers).pack()
+        ttk.Button(side, text="Up", width=11, command=lambda: self._move(-1)).pack(pady=(0, 4))
+        ttk.Button(side, text="Down", width=11, command=lambda: self._move(1)).pack(pady=(0, 12))
+        ttk.Button(side, text="Recommended", width=11, command=self._reset_providers).pack()
 
         self.v_note = tk.StringVar(value="")
         ttk.Label(f, textvariable=self.v_note, foreground="gray", wraplength=380, justify="left").grid(

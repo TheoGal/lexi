@@ -12,7 +12,7 @@ class Unison(Provider):
     id = "unison"
     name = "Unison"
     best_sync = Sync.WORD
-    note = "Lyrics API with word-by-word timing"
+    note = "Smaller, newer lyrics API with word-by-word timing"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         params = {
