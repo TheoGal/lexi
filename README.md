@@ -10,7 +10,8 @@
 
 Downloads lyrics for a music folder on Windows, using the same providers as the
 [Navidrome lyrics plugin](https://github.com/J0R6IT0/navidrome-lyrics-plugin):
-lrcmux, LRCLIB, NetEase, KuGou, QQ Music, Unison, lrc.red, BiniLyrics,
+lrcmux (which itself searches Genius, Deezer, KuGou, LRCLIB, NetEase and
+YouTube Music), LRCLIB, NetEase, KuGou, QQ Music, Unison, lrc.red, BiniLyrics,
 lyrics.ovh, stixoi.info (Greek) and Genie Music (Korean).
 
 ## Why
@@ -59,7 +60,8 @@ Lexi.exe probe --artist "Queen" --title "Bohemian Rhapsody" --duration 355
 
 Κατεβάζει στίχους για έναν φάκελο μουσικής στα Windows, από τις ίδιες πηγές με το
 [Navidrome lyrics plugin](https://github.com/J0R6IT0/navidrome-lyrics-plugin):
-lrcmux, LRCLIB, NetEase, KuGou, QQ Music, Unison, lrc.red, BiniLyrics,
+lrcmux (που ψάχνει με τη σειρά του σε Genius, Deezer, KuGou, LRCLIB, NetEase και
+YouTube Music), LRCLIB, NetEase, KuGou, QQ Music, Unison, lrc.red, BiniLyrics,
 lyrics.ovh, stixoi.info (ελληνικά) και Genie Music (κορεάτικα).
 
 ### Γιατί
