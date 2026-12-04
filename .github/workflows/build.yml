@@ -1,0 +1,65 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest
+
+      - name: Tests
+        run: python -m pytest -q tests
+
+      - name: Ask every provider for a few songs
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $songs = @(
+            @{ artist = "Queen"; title = "Bohemian Rhapsody"; album = "A Night at the Opera"; duration = 355 },
+            @{ artist = "Tame Impala"; title = "Let It Happen"; album = "Currents"; duration = 467 },
+            @{ artist = "Μαρίνα Σάττι"; title = "Ζάρι"; album = ""; duration = 180 },
+            @{ artist = "IU"; title = "Blueming"; album = "Love poem"; duration = 217 }
+          )
+          $env:PYTHONIOENCODING = "utf-8"
+          foreach ($s in $songs) {
+            "### $($s.artist) - $($s.title)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            python -m lexi probe --artist $s.artist --title $s.title --album $s.album --duration $s.duration --words |
+              Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Build Lexi.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name Lexi
+          --icon assets/lexi.ico --add-data "assets/lexi.ico;assets"
+          --collect-data sv_ttk run_lexi.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lexi
+          path: dist/Lexi.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Lexi.exe
