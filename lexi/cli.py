@@ -6,7 +6,7 @@ import argparse
 import sys
 
 from . import __version__
-from .engine import clean
+from .engine import clean, is_placeholder
 from .model import TrackInfo
 from .providers import Options, all_providers
 
@@ -21,7 +21,7 @@ def _probe(args) -> int:
         try:
             lyrics = p.fetch(track, opts)
             lyrics = clean(lyrics) if lyrics else None
-            if lyrics is None or lyrics.is_empty:
+            if lyrics is None or lyrics.is_empty or is_placeholder(lyrics):
                 print(f"{p.name:12} not found")
                 failures += 1
             elif lyrics.instrumental:

@@ -14,6 +14,7 @@ TITLE_HEADER_MAX_SECS = 5.0
 BLANK_GAP_MIN_SECS = 5.0
 MAX_INSTRUMENTAL_TIMED_LINES = 3
 INSTRUMENTAL_MARKERS = ("instrumental", "纯音乐", "no lyrics")
+PLACEHOLDER_MARKERS = INSTRUMENTAL_MARKERS + ("请欣赏", "暂无歌词")
 KEEP_TAGS = ("offset",)
 
 CREDIT_ROLES = (
@@ -40,7 +41,9 @@ CREDIT_FILLERS = {
 CREDIT_LABELS_CJK = (
     "作词", "作曲", "编曲", "制作", "监制", "录音", "混音", "母带", "出品", "翻译", "和声", "演唱",
     "吉他", "贝斯", "键盘", "钢琴", "弦乐", "鼓",
+    "作詞", "編曲", "작사", "작곡", "편곡",
 )
+CREDIT_LABELS_EXACT = {"词", "曲", "詞"}
 
 _WORD_TAG = re.compile(r"<(\d+(?::\d+){1,2}(?:\.\d+)?)>")
 _ALNUM_SPLIT = re.compile(r"[^\w]+", re.UNICODE)
@@ -123,7 +126,7 @@ def is_credit_line(text: str) -> bool:
     label = _credit_label(strip_word_tags(text).lstrip())
     if label is None:
         return False
-    if any(l in label for l in CREDIT_LABELS_CJK):
+    if label.strip() in CREDIT_LABELS_EXACT or any(l in label for l in CREDIT_LABELS_CJK):
         return True
     named_role = False
     for word in _ALNUM_SPLIT.split(label):

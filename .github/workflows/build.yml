@@ -14,9 +14,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -35,7 +35,7 @@ jobs:
           $songs = @(
             @{ artist = "Queen"; title = "Bohemian Rhapsody"; album = "A Night at the Opera"; duration = 355 },
             @{ artist = "Tame Impala"; title = "Let It Happen"; album = "Currents"; duration = 467 },
-            @{ artist = "Μαρίνα Σάττι"; title = "Ζάρι"; album = ""; duration = 180 },
+            @{ artist = "Μάνος Χατζιδάκις"; title = "Τα ζάρια"; album = ""; duration = 180 },
             @{ artist = "IU"; title = "Blueming"; album = "Love poem"; duration = 217 }
           )
           $env:PYTHONIOENCODING = "utf-8"
@@ -53,7 +53,7 @@ jobs:
           --icon assets/lexi.ico --add-data "assets/lexi.ico;assets"
           --collect-data sv_ttk run_lexi.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Lexi
           path: dist/Lexi.exe

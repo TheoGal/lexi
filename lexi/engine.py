@@ -78,7 +78,9 @@ class Engine:
         if lyrics is None:
             return None
         lyrics = clean(lyrics)
-        return None if lyrics.is_empty else lyrics
+        if lyrics.is_empty or is_placeholder(lyrics):
+            return None
+        return lyrics
 
     def find(self, track: TrackInfo) -> Result:
         result = Result()
@@ -129,6 +131,17 @@ def clean(lyrics: Lyrics) -> Lyrics:
     while lines and lines[0].is_blank:
         lines.pop(0)
     return Lyrics(lines)
+
+
+def is_placeholder(lyrics: Lyrics) -> bool:
+    """A line like "纯音乐，请欣赏" (instrumental, enjoy) instead of lyrics: usually a wrong match."""
+    if lyrics.instrumental:
+        return False
+    content = [l.text for l in lyrics.lines if not l.is_blank]
+    if len(content) > lrc.MAX_INSTRUMENTAL_TIMED_LINES:
+        return False
+    text = " ".join(content).lower()
+    return any(m in text for m in lrc.PLACEHOLDER_MARKERS)
 
 
 def _is_title_header(text: str) -> bool:

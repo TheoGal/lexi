@@ -177,3 +177,12 @@ def test_output_dir_keeps_structure(tmp_path: Path):
 
 def test_track_label():
     assert TrackInfo("T", ["A", "B"]).all_artists(" ") == "A B"
+
+
+def test_cjk_credits_and_placeholders():
+    from lexi.engine import is_placeholder
+    from lexi.providers.kugou import parse_krc
+    lyrics = clean(parse_krc("[0,1000]<0,500,0>词：아이유\n[1000,1000]<0,500,0>작곡：이종훈\n[2000,1000]<0,500,0>Real line"))
+    assert [l.text for l in lyrics.lines] == ["Real line"]
+    assert is_placeholder(parse_krc("[0,1000]<0,500,0>纯音乐，请欣赏"))
+    assert not is_placeholder(lrc.parse("[00:01.00]A\n[00:02.00]B\n[00:03.00]C\n[00:04.00]instrumental break"))
