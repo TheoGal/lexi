@@ -11,7 +11,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import APP_NAME, __version__
+from . import APP_NAME, __version__, theme
 from .engine import MODES
 from .job import Event, Job
 from .memory import NotFoundMemory
@@ -20,6 +20,8 @@ from .settings import ProviderSetting, Settings
 
 PROVIDERS = {p.id: p for p in all_providers()}
 TXT_CHOICES = [("never", "Never"), ("fallback", "Only when no timed lyrics exist"), ("always", "Always")]
+LEFT_WIDTH = 470
+PROVIDER_COLUMNS = (("on", "On", 40, "center"), ("name", "Provider", 122, "w"), ("timing", "Best timing", 124, "w"))
 FILTERS = ["All", "Saved", "Not found", "Skipped", "Errors"]
 STATUS_FILTER = {"Saved": {"saved", "instrumental"}, "Not found": {"not found"},
                  "Skipped": {"skipped"}, "Errors": {"error"}}
@@ -40,14 +42,14 @@ class App:
         self.counts: dict[str, int] = {}
 
         root.title(f"{APP_NAME} - lyrics downloader")
-        root.minsize(980, 620)
+        root.minsize(1040, 700)
         if self.s.geometry:
             try:
                 root.geometry(self.s.geometry)
             except tk.TclError:
                 pass
         else:
-            root.geometry("1180x720")
+            root.geometry("1200x760")
         icon = _resource("assets/lexi.ico")
         if sys.platform == "win32" and icon.exists():
             try:
@@ -56,7 +58,9 @@ class App:
                 pass
 
         self._vars()
+        self.palette = theme.apply(root, self.s.theme)
         self._build()
+        self._apply_widget_colors()
         self._load_providers(self.s.providers)
         root.protocol("WM_DELETE_WINDOW", self._close)
         root.after(100, self._drain)
@@ -84,6 +88,7 @@ class App:
         self.v_outdir = tk.StringVar(value=s.output_dir)
         self.v_filter = tk.StringVar(value="All")
         self.v_status = tk.StringVar(value="Pick a music folder and press Start.")
+        self.v_theme = tk.StringVar(value="Dark" if s.theme == "dark" else "Light")
 
     # --------------------------------------------------------------- layout
 
@@ -98,17 +103,23 @@ class App:
         ttk.Label(top, text="Music folder").grid(row=0, column=0, padx=(0, 8))
         ttk.Entry(top, textvariable=self.v_folder).grid(row=0, column=1, sticky="ew")
         ttk.Button(top, text="Browse...", command=self._browse).grid(row=0, column=2, padx=8)
-        ttk.Checkbutton(top, text="Include subfolders", variable=self.v_recursive).grid(row=0, column=3)
+        ttk.Checkbutton(top, text="Include subfolders", variable=self.v_recursive,
+                        style="Top.TCheckbutton").grid(row=0, column=3)
+        ttk.Label(top, text="Theme").grid(row=0, column=4, padx=(24, 6))
+        cb = ttk.Combobox(top, textvariable=self.v_theme, values=["Light", "Dark"], state="readonly", width=7)
+        cb.grid(row=0, column=5)
+        cb.bind("<<ComboboxSelected>>", lambda e: self._switch_theme())
 
-        pane = ttk.PanedWindow(root, orient="horizontal")
-        pane.grid(row=1, column=0, sticky="nsew", padx=14, pady=6)
-
-        left = ttk.Notebook(pane, width=450)
+        body = ttk.Frame(root)
+        body.grid(row=1, column=0, sticky="nsew", padx=14, pady=6)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        left = ttk.Notebook(body, width=LEFT_WIDTH)
         left.add(self._providers_tab(left), text="Providers")
         left.add(self._files_tab(left), text="Files")
         left.add(self._matching_tab(left), text="Matching")
-        pane.add(left, weight=0)
-        pane.add(self._results(pane), weight=1)
+        left.grid(row=0, column=0, sticky="ns")
+        self._results(body).grid(row=0, column=1, sticky="nsew", padx=(14, 0))
 
         bottom = ttk.Frame(root, padding=(14, 6, 14, 12))
         bottom.grid(row=2, column=0, sticky="ew")
@@ -119,86 +130,86 @@ class App:
         self.b_start.grid(row=0, column=1)
         self.b_stop = ttk.Button(bottom, text="Stop", command=self._stop, state="disabled")
         self.b_stop.grid(row=0, column=2, padx=(8, 0))
-        ttk.Label(bottom, textvariable=self.v_status).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(bottom, textvariable=self.v_status, style="Status.TLabel").grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
     def _providers_tab(self, parent):
-        f = ttk.Frame(parent, padding=12)
+        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
         ttk.Label(f, text="Click a row's first column to switch it on or off.\nThe order decides who is asked first. Recommended\nputs the widest coverage first.",
-                  justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+                  justify="left", style="Muted.TLabel").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
-        for col, text, width, anchor in (("on", "On", 38, "center"), ("name", "Provider", 108, "w"),
-                                         ("timing", "Best timing", 112, "w")):
+        for col, text, width, anchor in PROVIDER_COLUMNS:
             self.ptree.heading(col, text=text)
-            self.ptree.column(col, width=width, anchor=anchor, stretch=col == "timing")
-        self.ptree.grid(row=1, column=0, sticky="nsew")
+            self.ptree.column(col, width=width, minwidth=width, anchor=anchor, stretch=False)
+        self.ptree.grid(row=1, column=0, sticky="nsw")
+        self.ptree.bind("<Motion>", self._ptree_cursor)
         self.ptree.bind("<Button-1>", self._ptree_click)
         self.ptree.bind("<space>", lambda e: self._toggle_selected())
         self.ptree.bind("<<TreeviewSelect>>", self._show_note)
 
-        side = ttk.Frame(f)
+        side = ttk.Frame(f, style="Surface.TFrame")
         side.grid(row=1, column=1, sticky="n", padx=(8, 0))
         ttk.Button(side, text="Up", width=11, command=lambda: self._move(-1)).pack(pady=(0, 4))
         ttk.Button(side, text="Down", width=11, command=lambda: self._move(1)).pack(pady=(0, 12))
         ttk.Button(side, text="Recommended", width=11, command=self._reset_providers).pack()
 
         self.v_note = tk.StringVar(value="")
-        ttk.Label(f, textvariable=self.v_note, foreground="gray", wraplength=380, justify="left").grid(
+        ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=420, justify="left").grid(
             row=2, column=0, columnspan=2, sticky="w", pady=(6, 10))
 
-        ttk.Label(f, text="Mode").grid(row=3, column=0, columnspan=2, sticky="w")
-        ttk.Combobox(f, textvariable=self.v_mode, values=list(MODES.values()), state="readonly").grid(
+        ttk.Label(f, text="Mode", style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
+        ttk.Combobox(f, textvariable=self.v_mode, values=list(MODES.values()), state="readonly", width=48).grid(
             row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         return f
 
     def _files_tab(self, parent):
-        f = ttk.Frame(parent, padding=12)
+        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
 
-        save = ttk.LabelFrame(f, text="Save these files", padding=10)
+        save = ttk.LabelFrame(f, text="Save these files", padding=(10, 4, 10, 8))
         save.grid(row=0, column=0, sticky="ew")
         ttk.Checkbutton(save, text=".lrc  - line-by-line (Plex and most players)", variable=self.v_lrc).pack(anchor="w")
         ttk.Checkbutton(save, text=".elrc - word-by-word, when available (Navidrome)",
-                        variable=self.v_elrc).pack(anchor="w", pady=(4, 0))
-        ttk.Label(save, text="Plain .txt").pack(anchor="w", pady=(10, 2))
+                        variable=self.v_elrc).pack(anchor="w")
+        ttk.Label(save, text="Plain .txt", style="Surface.TLabel").pack(anchor="w", pady=(6, 0))
         for value, text in TXT_CHOICES:
             ttk.Radiobutton(save, text=text, value=value, variable=self.v_txt).pack(anchor="w", padx=(12, 0))
         ttk.Checkbutton(save, text="Add an empty line during long instrumental breaks",
-                        variable=self.v_gaps).pack(anchor="w", pady=(10, 0))
+                        variable=self.v_gaps).pack(anchor="w", pady=(6, 0))
         ttk.Checkbutton(save, text='Write "Instrumental" .txt for instrumental tracks',
-                        variable=self.v_instr).pack(anchor="w", pady=(4, 0))
+                        variable=self.v_instr).pack(anchor="w")
 
-        ex = ttk.LabelFrame(f, text="Songs that already have lyrics", padding=10)
+        ex = ttk.LabelFrame(f, text="Songs that already have lyrics", padding=(10, 4, 10, 8))
         ex.grid(row=1, column=0, sticky="ew", pady=(10, 0))
         ttk.Checkbutton(ex, text="Skip them", variable=self.v_skip).pack(anchor="w")
-        ttk.Checkbutton(ex, text="Overwrite their files", variable=self.v_overwrite).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(ex, text="Overwrite their files", variable=self.v_overwrite).pack(anchor="w")
 
-        loc = ttk.LabelFrame(f, text="Where", padding=10)
+        loc = ttk.LabelFrame(f, text="Where", padding=(10, 4, 10, 10))
         loc.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         loc.columnconfigure(0, weight=1)
         ttk.Radiobutton(loc, text="Next to each song", value="next", variable=self.v_where).grid(
             row=0, column=0, columnspan=2, sticky="w")
         ttk.Radiobutton(loc, text="In another folder (keeps the subfolders)", value="folder",
-                        variable=self.v_where).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 4))
+                        variable=self.v_where).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
         ttk.Entry(loc, textvariable=self.v_outdir).grid(row=2, column=0, sticky="ew")
         ttk.Button(loc, text="Browse...", command=self._browse_out).grid(row=2, column=1, padx=(8, 0))
         return f
 
     def _matching_tab(self, parent):
-        f = ttk.Frame(parent, padding=12)
+        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
         f.columnconfigure(1, weight=1)
         r = 0
 
         def row(label, widget, hint=""):
             nonlocal r
-            ttk.Label(f, text=label).grid(row=r, column=0, sticky="w", pady=4)
+            ttk.Label(f, text=label, style="Surface.TLabel").grid(row=r, column=0, sticky="w", pady=4)
             widget.grid(row=r, column=1, sticky="w", padx=(10, 0), pady=4)
             r += 1
             if hint:
-                ttk.Label(f, text=hint, foreground="gray", wraplength=380, justify="left").grid(
+                ttk.Label(f, text=hint, style="Muted.TLabel", wraplength=420, justify="left").grid(
                     row=r, column=0, columnspan=2, sticky="w", pady=(0, 6))
                 r += 1
 
@@ -217,7 +228,7 @@ class App:
         return f
 
     def _results(self, parent):
-        f = ttk.Frame(parent, padding=(10, 0, 0, 0))
+        f = ttk.Frame(parent)
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
 
@@ -241,12 +252,8 @@ class App:
         sb.grid(row=1, column=1, sticky="ns")
         self.rtree.configure(yscrollcommand=sb.set)
         self.rtree.bind("<Double-1>", self._open_row)
-        for tag, color in (("saved", "#2e9d4f"), ("instrumental", "#2e8bc0"), ("error", "#d64545"),
-                           ("not found", "#8a8a8a"), ("skipped", "#8a8a8a")):
-            self.rtree.tag_configure(tag, foreground=color)
-
         self.log = tk.Text(f, height=5, wrap="word", state="disabled", relief="flat", borderwidth=0,
-                           font="TkDefaultFont", padx=4, pady=4)
+                           font="TkDefaultFont", padx=8, pady=6, highlightthickness=1)
         self.log.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         return f
 
@@ -254,24 +261,52 @@ class App:
 
     def _load_providers(self, items: list[ProviderSetting]):
         self.ptree.delete(*self.ptree.get_children())
-        for item in items:
+        for i, item in enumerate(items):
             p = PROVIDERS[item.id]
-            self.ptree.insert("", "end", iid=p.id,
-                              values=("✔" if item.enabled else "", p.name, p.best_sync.label))
+            self.ptree.insert("", "end", iid=p.id, tags=("odd",) if i % 2 else (),
+                              values=("\u2714" if item.enabled else "", p.name, p.best_sync.label))
 
     def _provider_settings(self) -> list[ProviderSetting]:
         return [ProviderSetting(iid, bool(self.ptree.set(iid, "on"))) for iid in self.ptree.get_children()]
 
     def _ptree_click(self, event):
-        if self.ptree.identify_region(event.x, event.y) != "cell":
+        region = self.ptree.identify_region(event.x, event.y)
+        if region == "separator":
+            return "break"  # the columns have a fixed width
+        if region != "cell":
             return
         iid = self.ptree.identify_row(event.y)
         if iid and self.ptree.identify_column(event.x) == "#1":
-            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "✔")
+            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "\u2714")
+
+    def _ptree_cursor(self, event):
+        sep = self.ptree.identify_region(event.x, event.y) == "separator"
+        self.ptree.configure(cursor="arrow" if sep else "")
+
+    def _apply_widget_colors(self):
+        p = self.palette
+        self.log.configure(background=p["field"], foreground=p["text"], insertbackground=p["text"],
+                           highlightbackground=p["border_strong"], highlightcolor=p["border_strong"])
+        for tag, key in (("saved", "ok"), ("instrumental", "info"), ("error", "error"),
+                         ("not found", "dim"), ("skipped", "dim")):
+            self.rtree.tag_configure(tag, foreground=p[key])
+        for tree in (self.rtree, self.ptree):
+            tree.tag_configure("odd", background=p["stripe"])
+
+    def _switch_theme(self):
+        name = "dark" if self.v_theme.get() == "Dark" else "light"
+        self.s.theme = name
+        self.palette = theme.apply(self.root, name)
+        self._apply_widget_colors()
+        self._refilter()
+        try:
+            self.s.save()
+        except OSError:
+            pass
 
     def _toggle_selected(self):
         for iid in self.ptree.selection():
-            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "✔")
+            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "\u2714")
 
     def _show_note(self, _event=None):
         sel = self.ptree.selection()
@@ -286,6 +321,8 @@ class App:
         if 0 <= idx < len(self.ptree.get_children()):
             self.ptree.move(iid, "", idx)
             self.ptree.see(iid)
+            for i, other in enumerate(self.ptree.get_children()):
+                self.ptree.item(other, tags=("odd",) if i % 2 else ())
 
     def _reset_providers(self):
         self._load_providers([ProviderSetting(p.id, p.id in DEFAULT_ENABLED) for p in all_providers()])
@@ -342,6 +379,7 @@ class App:
         s.overwrite = self.v_overwrite.get()
         s.output_dir = self.v_outdir.get().strip() if self.v_where.get() == "folder" else ""
         s.geometry = self.root.geometry()
+        s.theme = "dark" if self.v_theme.get() == "Dark" else "light"
         return s
 
     # ----------------------------------------------------------------- run
@@ -427,7 +465,8 @@ class App:
 
     def _insert(self, iid: str):
         ev, shown = self.rows[iid]
-        self.rtree.insert("", "end", iid=iid, tags=(ev.status,),
+        stripe = ("odd",) if len(self.rtree.get_children()) % 2 else ()
+        self.rtree.insert("", "end", iid=iid, tags=(ev.status, *stripe),
                           values=(shown, ev.status, ev.provider, ev.sync, ev.detail))
 
     def _visible(self, ev: Event) -> bool:
@@ -483,24 +522,6 @@ class App:
         self.root.destroy()
 
 
-def _apply_theme(root: tk.Tk) -> None:
-    try:
-        import sv_ttk
-
-        dark = False
-        try:
-            import darkdetect
-
-            dark = bool(darkdetect.isDark())
-        except Exception:
-            pass
-        sv_ttk.set_theme("dark" if dark else "light")
-    except Exception:
-        style = ttk.Style(root)
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
-
-
 def main() -> int:
     if sys.platform == "win32":
         try:
@@ -510,7 +531,6 @@ def main() -> int:
         except Exception:
             pass
     root = tk.Tk()
-    _apply_theme(root)
     App(root)
     root.mainloop()
     return 0

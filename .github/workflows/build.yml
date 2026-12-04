@@ -51,7 +51,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --onefile --windowed --name Lexi
           --icon assets/lexi.ico --add-data "assets/lexi.ico;assets"
-          --collect-data sv_ttk run_lexi.py
+          run_lexi.py
 
       - uses: actions/upload-artifact@v5
         with:

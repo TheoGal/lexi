@@ -51,6 +51,7 @@ class Settings:
     threads: int = 3
     remember_days: int = 7
     geometry: str = ""
+    theme: str = "light"
 
     def save(self) -> None:
         path = config_dir() / "settings.json"
