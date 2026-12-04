@@ -34,13 +34,13 @@ Lyrics are saved next to each song with the same name (`Song.flac` gets
 
 ## Good to know
 
+- Portable: a single exe, nothing to install. It only keeps its settings in `%APPDATA%\Lexi`.
 - Songs need title and artist tags. Without them Lexi tries the file name (`Artist - Title`).
 - stixoi.info only matches songs whose title tag is in Greek.
 - Songs that already have lyrics files are skipped unless you turn that off.
 - Songs with no lyrics found are skipped on later runs for 7 days (Matching tab).
 - Windows SmartScreen may warn the first time, because the exe is not signed: click **More info**, then **Run anyway**.
 - Light and dark theme, English and Greek interface.
-- Settings live in `%APPDATA%\Lexi`.
 
 ## Command line
 
@@ -84,13 +84,13 @@ lyrics.ovh, stixoi.info (ελληνικά) και Genie Music (κορεάτικ�
 
 ### Καλό να ξέρετε
 
+- Φορητή (portable): ένα μόνο exe, χωρίς εγκατάσταση. Κρατάει μόνο τις ρυθμίσεις της στο `%APPDATA%\Lexi`.
 - Τα τραγούδια χρειάζονται tags τίτλου και καλλιτέχνη. Αν λείπουν, το Lexi δοκιμάζει το όνομα του αρχείου (`Καλλιτέχνης - Τίτλος`).
 - Το stixoi.info βρίσκει μόνο τραγούδια με τίτλο γραμμένο στα ελληνικά.
 - Τα τραγούδια που έχουν ήδη αρχεία στίχων παραλείπονται, εκτός αν το αλλάξετε.
 - Τα τραγούδια χωρίς στίχους παραλείπονται στις επόμενες φορές για 7 ημέρες (καρτέλα Αντιστοίχιση).
 - Το Windows SmartScreen μπορεί να εμφανίσει προειδοποίηση την πρώτη φορά, γιατί το exe δεν είναι υπογεγραμμένο: πατήστε **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**.
 - Φωτεινό και σκούρο θέμα, ελληνικό και αγγλικό περιβάλλον.
-- Οι ρυθμίσεις αποθηκεύονται στο `%APPDATA%\Lexi`.
 
 ### Γραμμή εντολών
 
