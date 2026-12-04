@@ -267,7 +267,7 @@ class App:
                                      self._change_filter, width=14)
         self.cb_filter.pack(side="left", padx=(6, 12))
 
-        cols = (("file", "col.song", 250), ("result", "col.result", 132), ("provider", "col.provider", 90),
+        cols = (("file", "col.song", 250), ("result", "col.result", 165), ("provider", "col.provider", 90),
                 ("timing", "col.timing", 120), ("details", "col.details", 120))
         self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings")
         for key, label, width in cols:

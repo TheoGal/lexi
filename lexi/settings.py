@@ -84,5 +84,5 @@ class Settings:
         for p in all_providers():
             if p.id not in {x.id for x in saved}:
                 saved.append(ProviderSetting(p.id, False))
-        s.providers = saved
+        s.providers = saved if data.get("providers") else _default_providers()
         return s
