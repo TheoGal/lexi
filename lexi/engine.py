@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import http, lrc
+from .i18n import t
 from .model import Lyrics, Sync, TrackInfo
 from .providers import Options, Provider
 
@@ -66,7 +67,7 @@ class Engine:
             wait = e.retry_after if e.retry_after and e.retry_after > 0 else DEFAULT_COOLDOWN
             with self._lock:
                 self._cooldown[p.id] = time.monotonic() + min(wait, 3600)
-            self.log(f"{p.name} is rate limiting, pausing it for {wait:.0f}s")
+            self.log(t("log.rate_limited", name=p.name, seconds=f"{wait:.0f}"))
             result.errors.append(f"{p.name}: rate limited")
             return None
         except http.ProviderError as e:

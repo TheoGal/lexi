@@ -11,20 +11,21 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import APP_NAME, __version__, theme
-from .engine import MODES
+from . import APP_NAME, theme
+from .i18n import LANGUAGES, set_language, t
 from .job import Event, Job
 from .memory import NotFoundMemory
 from .providers import DEFAULT_ENABLED, all_providers
 from .settings import ProviderSetting, Settings
 
 PROVIDERS = {p.id: p for p in all_providers()}
-TXT_CHOICES = [("never", "Never"), ("fallback", "Only when no timed lyrics exist"), ("always", "Always")]
+MODE_KEYS = ["priority", "rotation", "best"]
+THEME_KEYS = ["light", "dark"]
+TXT_KEYS = ["never", "fallback", "always"]
+FILTERS = [("all", None), ("saved", {"saved", "instrumental"}), ("not_found", {"not found"}),
+           ("skipped", {"skipped"}), ("errors", {"error"})]
 LEFT_WIDTH = 470
-PROVIDER_COLUMNS = (("on", "On", 40, "center"), ("name", "Provider", 122, "w"), ("timing", "Best timing", 124, "w"))
-FILTERS = ["All", "Saved", "Not found", "Skipped", "Errors"]
-STATUS_FILTER = {"Saved": {"saved", "instrumental"}, "Not found": {"not found"},
-                 "Skipped": {"skipped"}, "Errors": {"error"}}
+CHECK = "✔"
 
 
 def _resource(name: str) -> Path:
@@ -32,16 +33,22 @@ def _resource(name: str) -> Path:
     return base / name
 
 
+def _sync_text(code: str) -> str:
+    return t(f"sync.{code}") if code else ""
+
+
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.s = Settings.load()
+        set_language(self.s.language)
         self.events: queue.Queue = queue.Queue()
         self.job: Job | None = None
         self.rows: dict[str, tuple[Event, str]] = {}
         self.counts: dict[str, int] = {}
+        self.filter_key = "all"
+        self.state = ("state.idle", {})
 
-        root.title(f"{APP_NAME} - lyrics downloader")
         root.minsize(1040, 700)
         if self.s.geometry:
             try:
@@ -71,7 +78,6 @@ class App:
         s = self.s
         self.v_folder = tk.StringVar(value=s.folder)
         self.v_recursive = tk.BooleanVar(value=s.recursive)
-        self.v_mode = tk.StringVar(value=MODES.get(s.mode, MODES["priority"]))
         self.v_tol = tk.IntVar(value=int(round(s.duration_tolerance)))
         self.v_album = tk.BooleanVar(value=s.require_album_match)
         self.v_uncensored = tk.BooleanVar(value=s.prefer_uncensored)
@@ -79,46 +85,54 @@ class App:
         self.v_remember = tk.IntVar(value=s.remember_days)
         self.v_lrc = tk.BooleanVar(value=s.write_lrc)
         self.v_elrc = tk.BooleanVar(value=s.write_elrc)
-        self.v_txt = tk.StringVar(value=s.write_txt)
+        self.v_txt = tk.StringVar(value=s.write_txt if s.write_txt in TXT_KEYS else "fallback")
         self.v_gaps = tk.BooleanVar(value=s.gap_lines)
         self.v_instr = tk.BooleanVar(value=s.write_instrumental)
         self.v_skip = tk.BooleanVar(value=s.skip_existing)
         self.v_overwrite = tk.BooleanVar(value=s.overwrite)
         self.v_where = tk.StringVar(value="folder" if s.output_dir else "next")
         self.v_outdir = tk.StringVar(value=s.output_dir)
-        self.v_filter = tk.StringVar(value="All")
-        self.v_status = tk.StringVar(value="Pick a music folder and press Start.")
-        self.v_theme = tk.StringVar(value="Dark" if s.theme == "dark" else "Light")
+        self.v_status = tk.StringVar()
+        self.v_counts = tk.StringVar()
+        self.v_note = tk.StringVar()
 
     # --------------------------------------------------------------- layout
 
     def _build(self):
         root = self.root
+        root.title(t("app.title"))
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
 
         top = ttk.Frame(root, padding=(14, 12, 14, 6))
         top.grid(row=0, column=0, sticky="ew")
         top.columnconfigure(1, weight=1)
-        ttk.Label(top, text="Music folder").grid(row=0, column=0, padx=(0, 8))
+        ttk.Label(top, text=t("top.folder")).grid(row=0, column=0, padx=(0, 8))
         ttk.Entry(top, textvariable=self.v_folder).grid(row=0, column=1, sticky="ew")
-        ttk.Button(top, text="Browse...", command=self._browse, style="Bar.TButton").grid(row=0, column=2, padx=8)
-        ttk.Checkbutton(top, text="Include subfolders", variable=self.v_recursive,
+        ttk.Button(top, text=t("top.browse"), command=self._browse, style="Bar.TButton").grid(row=0, column=2, padx=8)
+        ttk.Checkbutton(top, text=t("top.subfolders"), variable=self.v_recursive,
                         style="Top.TCheckbutton").grid(row=0, column=3)
-        ttk.Label(top, text="Theme").grid(row=0, column=4, padx=(24, 6))
-        cb = ttk.Combobox(top, textvariable=self.v_theme, values=["Light", "Dark"], state="readonly", width=7)
-        cb.grid(row=0, column=5)
-        cb.bind("<<ComboboxSelected>>", lambda e: self._switch_theme())
+        ttk.Label(top, text=t("top.theme")).grid(row=0, column=4, padx=(24, 6))
+        self.cb_theme = self._combo(top, [t(f"theme.{k}") for k in THEME_KEYS],
+                                    THEME_KEYS.index(self.s.theme) if self.s.theme in THEME_KEYS else 0,
+                                    self._switch_theme, width=9)
+        self.cb_theme.grid(row=0, column=5)
+        ttk.Label(top, text=t("top.language")).grid(row=0, column=6, padx=(16, 6))
+        codes = [c for c, _ in LANGUAGES]
+        self.cb_lang = self._combo(top, [name for _, name in LANGUAGES],
+                                   codes.index(self.s.language) if self.s.language in codes else 0,
+                                   self._switch_language, width=9)
+        self.cb_lang.grid(row=0, column=7)
 
         body = ttk.Frame(root)
         body.grid(row=1, column=0, sticky="nsew", padx=14, pady=6)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        left = ttk.Notebook(body, width=LEFT_WIDTH)
-        left.add(self._providers_tab(left), text="Providers")
-        left.add(self._files_tab(left), text="Files")
-        left.add(self._matching_tab(left), text="Matching")
-        left.grid(row=0, column=0, sticky="ns")
+        self.notebook = ttk.Notebook(body, width=LEFT_WIDTH)
+        self.notebook.add(self._providers_tab(self.notebook), text=t("tab.providers"))
+        self.notebook.add(self._files_tab(self.notebook), text=t("tab.files"))
+        self.notebook.add(self._matching_tab(self.notebook), text=t("tab.matching"))
+        self.notebook.grid(row=0, column=0, sticky="ns")
         self._results(body).grid(row=0, column=1, sticky="nsew", padx=(14, 0))
 
         bottom = ttk.Frame(root, padding=(14, 6, 14, 12))
@@ -126,23 +140,38 @@ class App:
         bottom.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(bottom, mode="determinate")
         self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 12))
-        self.b_start = ttk.Button(bottom, text="Start", command=self._start, style="Accent.TButton")
+        running = self.job is not None
+        self.b_start = ttk.Button(bottom, text=t("btn.start"), command=self._start, style="Accent.TButton",
+                                  state="disabled" if running else "normal")
         self.b_start.grid(row=0, column=1)
-        self.b_stop = ttk.Button(bottom, text="Stop", command=self._stop, state="disabled", style="Bar.TButton")
+        self.b_stop = ttk.Button(bottom, text=t("btn.stop"), command=self._stop, style="Bar.TButton",
+                                 state="normal" if running and not self.job.stop.is_set() else "disabled")
         self.b_stop.grid(row=0, column=2, padx=(8, 0))
-        ttk.Label(bottom, textvariable=self.v_status, style="Status.TLabel").grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        info = ttk.Frame(bottom)
+        info.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        ttk.Label(info, textvariable=self.v_status, style="Status.TLabel").pack(side="left")
+        ttk.Label(info, textvariable=self.v_counts, style="Status.TLabel").pack(side="right")
+        self._show_state()
+
+    @staticmethod
+    def _combo(parent, values, index, on_change, width):
+        cb = ttk.Combobox(parent, values=values, state="readonly", width=width)
+        cb.current(index)
+        cb.bind("<<ComboboxSelected>>", lambda e: on_change())
+        return cb
 
     def _providers_tab(self, parent):
         f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
-        ttk.Label(f, text="Click a row's first column to switch it on or off.\nThe order decides who is asked first. Recommended\nputs the widest coverage first.",
-                  justify="left", style="Muted.TLabel").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        ttk.Label(f, text=t("providers.help"), justify="left", style="Muted.TLabel").grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
-        for col, text, width, anchor in PROVIDER_COLUMNS:
-            self.ptree.heading(col, text=text)
+        for col, key, width, anchor in (("on", "col.on", 74, "center"), ("name", "col.provider", 104, "w"),
+                                        ("timing", "col.best", 122, "w")):
+            self.ptree.heading(col, text=t(key))
             self.ptree.column(col, width=width, minwidth=width, anchor=anchor, stretch=False)
         self.ptree.grid(row=1, column=0, sticky="nsw")
         self.ptree.bind("<Motion>", self._ptree_cursor)
@@ -153,50 +182,48 @@ class App:
         side = ttk.Frame(f, style="Surface.TFrame")
         side.grid(row=1, column=1, sticky="n", padx=(10, 0))
         side.columnconfigure(0, weight=1)
-        ttk.Button(side, text="Up", command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        ttk.Button(side, text="Down", command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=(0, 14))
-        ttk.Button(side, text="Recommended", command=self._reset_providers).grid(row=2, column=0, sticky="ew")
+        ttk.Button(side, text=t("btn.up"), command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        ttk.Button(side, text=t("btn.down"), command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        ttk.Button(side, text=t("btn.recommended"), command=self._reset_providers).grid(row=2, column=0, sticky="ew")
 
-        self.v_note = tk.StringVar(value="")
+        self.v_note.set("")
         ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=420, justify="left").grid(
             row=2, column=0, columnspan=2, sticky="w", pady=(6, 10))
 
-        ttk.Label(f, text="Mode", style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
-        ttk.Combobox(f, textvariable=self.v_mode, values=list(MODES.values()), state="readonly", width=48).grid(
-            row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        ttk.Label(f, text=t("providers.mode"), style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
+        mode = MODE_KEYS.index(self.s.mode) if self.s.mode in MODE_KEYS else 0
+        self.cb_mode = self._combo(f, [t(f"mode.{k}") for k in MODE_KEYS], mode, lambda: None, width=48)
+        self.cb_mode.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         return f
 
     def _files_tab(self, parent):
         f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
 
-        save = ttk.LabelFrame(f, text="Save these files", padding=(10, 4, 10, 8))
+        save = ttk.LabelFrame(f, text=t("files.save"), padding=(10, 4, 10, 8))
         save.grid(row=0, column=0, sticky="ew")
-        ttk.Checkbutton(save, text=".lrc  - line-by-line (Plex and most players)", variable=self.v_lrc).pack(anchor="w")
-        ttk.Checkbutton(save, text=".elrc - word-by-word, when available (Navidrome)",
-                        variable=self.v_elrc).pack(anchor="w")
-        ttk.Label(save, text="Plain .txt", style="Surface.TLabel").pack(anchor="w", pady=(6, 0))
-        for value, text in TXT_CHOICES:
-            ttk.Radiobutton(save, text=text, value=value, variable=self.v_txt).pack(anchor="w", padx=(12, 0))
-        ttk.Checkbutton(save, text="Add an empty line during long instrumental breaks",
-                        variable=self.v_gaps).pack(anchor="w", pady=(6, 0))
-        ttk.Checkbutton(save, text='Write "Instrumental" .txt for instrumental tracks',
-                        variable=self.v_instr).pack(anchor="w")
+        ttk.Checkbutton(save, text=t("files.lrc"), variable=self.v_lrc).pack(anchor="w")
+        ttk.Checkbutton(save, text=t("files.elrc"), variable=self.v_elrc).pack(anchor="w")
+        ttk.Label(save, text=t("files.txt"), style="Surface.TLabel").pack(anchor="w", pady=(6, 0))
+        for key in TXT_KEYS:
+            ttk.Radiobutton(save, text=t(f"txt.{key}"), value=key, variable=self.v_txt).pack(anchor="w", padx=(12, 0))
+        ttk.Checkbutton(save, text=t("files.gaps"), variable=self.v_gaps).pack(anchor="w", pady=(6, 0))
+        ttk.Checkbutton(save, text=t("files.instrumental"), variable=self.v_instr).pack(anchor="w")
 
-        ex = ttk.LabelFrame(f, text="Songs that already have lyrics", padding=(10, 4, 10, 8))
+        ex = ttk.LabelFrame(f, text=t("files.existing"), padding=(10, 4, 10, 8))
         ex.grid(row=1, column=0, sticky="ew", pady=(10, 0))
-        ttk.Checkbutton(ex, text="Skip them", variable=self.v_skip).pack(anchor="w")
-        ttk.Checkbutton(ex, text="Overwrite their files", variable=self.v_overwrite).pack(anchor="w")
+        ttk.Checkbutton(ex, text=t("files.skip"), variable=self.v_skip).pack(anchor="w")
+        ttk.Checkbutton(ex, text=t("files.overwrite"), variable=self.v_overwrite).pack(anchor="w")
 
-        loc = ttk.LabelFrame(f, text="Where", padding=(10, 4, 10, 10))
+        loc = ttk.LabelFrame(f, text=t("files.where"), padding=(10, 4, 10, 10))
         loc.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         loc.columnconfigure(0, weight=1)
-        ttk.Radiobutton(loc, text="Next to each song", value="next", variable=self.v_where).grid(
+        ttk.Radiobutton(loc, text=t("where.next"), value="next", variable=self.v_where).grid(
             row=0, column=0, columnspan=2, sticky="w")
-        ttk.Radiobutton(loc, text="In another folder (keeps the subfolders)", value="folder",
-                        variable=self.v_where).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        ttk.Radiobutton(loc, text=t("where.folder"), value="folder", variable=self.v_where).grid(
+            row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
         ttk.Entry(loc, textvariable=self.v_outdir).grid(row=2, column=0, sticky="ew")
-        ttk.Button(loc, text="Browse...", command=self._browse_out).grid(row=2, column=1, padx=(8, 0))
+        ttk.Button(loc, text=t("top.browse"), command=self._browse_out).grid(row=2, column=1, padx=(8, 0))
         return f
 
     def _matching_tab(self, parent):
@@ -214,18 +241,17 @@ class App:
                     row=r, column=0, columnspan=2, sticky="w", pady=(0, 6))
                 r += 1
 
-        row("Duration tolerance (seconds)", ttk.Spinbox(f, from_=1, to=15, increment=1, width=6, textvariable=self.v_tol),
-            "How far a provider's song length may be from yours. Higher finds more, but less accurately.")
-        ttk.Checkbutton(f, text="Album must match", variable=self.v_album).grid(row=r, column=0, columnspan=2, sticky="w", pady=4)
+        row(t("match.tolerance"), ttk.Spinbox(f, from_=1, to=15, increment=1, width=6, textvariable=self.v_tol),
+            t("match.tolerance_hint"))
+        ttk.Checkbutton(f, text=t("match.album"), variable=self.v_album).grid(row=r, column=0, columnspan=2, sticky="w", pady=4)
         r += 1
-        ttk.Checkbutton(f, text="Prefer uncensored lyrics (Best sync level mode)", variable=self.v_uncensored).grid(
+        ttk.Checkbutton(f, text=t("match.uncensored"), variable=self.v_uncensored).grid(
             row=r, column=0, columnspan=2, sticky="w", pady=4)
         r += 1
-        row("Songs looked up at once", ttk.Spinbox(f, from_=1, to=8, increment=1, width=6, textvariable=self.v_threads))
-        row("Remember songs without lyrics (days)",
-            ttk.Spinbox(f, from_=0, to=90, increment=1, width=6, textvariable=self.v_remember),
-            "Those songs are skipped on the next runs, to spare the providers. 0 asks again every time.")
-        ttk.Button(f, text="Forget them now", command=self._forget_missed).grid(row=r, column=0, sticky="w", pady=(4, 0))
+        row(t("match.threads"), ttk.Spinbox(f, from_=1, to=8, increment=1, width=6, textvariable=self.v_threads))
+        row(t("match.remember"), ttk.Spinbox(f, from_=0, to=90, increment=1, width=6, textvariable=self.v_remember),
+            t("match.remember_hint"))
+        ttk.Button(f, text=t("match.forget"), command=self._forget_missed).grid(row=r, column=0, sticky="w", pady=(4, 0))
         return f
 
     def _results(self, parent):
@@ -235,18 +261,17 @@ class App:
 
         bar = ttk.Frame(f)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 6))
-        ttk.Label(bar, text="Show").pack(side="left")
-        cb = ttk.Combobox(bar, textvariable=self.v_filter, values=FILTERS, state="readonly", width=12)
-        cb.pack(side="left", padx=(6, 12))
-        cb.bind("<<ComboboxSelected>>", lambda e: self._refilter())
-        self.v_counts = tk.StringVar(value="")
-        ttk.Label(bar, textvariable=self.v_counts).pack(side="left")
+        ttk.Label(bar, text=t("results.show")).pack(side="left")
+        keys = [k for k, _ in FILTERS]
+        self.cb_filter = self._combo(bar, [t(f"filter.{k}") for k in keys], keys.index(self.filter_key),
+                                     self._change_filter, width=14)
+        self.cb_filter.pack(side="left", padx=(6, 12))
 
-        cols = (("file", "Song", 260), ("result", "Result", 90), ("provider", "Provider", 90),
-                ("timing", "Timing", 105), ("details", "Details", 120))
+        cols = (("file", "col.song", 250), ("result", "col.result", 132), ("provider", "col.provider", 90),
+                ("timing", "col.timing", 120), ("details", "col.details", 120))
         self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings")
-        for key, text, width in cols:
-            self.rtree.heading(key, text=text)
+        for key, label, width in cols:
+            self.rtree.heading(key, text=t(label))
             self.rtree.column(key, width=width, minwidth=60, stretch=key in ("file", "details"))
         self.rtree.grid(row=1, column=0, sticky="nsew")
         sb = ttk.Scrollbar(f, orient="vertical", command=self.rtree.yview)
@@ -265,7 +290,7 @@ class App:
         for i, item in enumerate(items):
             p = PROVIDERS[item.id]
             self.ptree.insert("", "end", iid=p.id, tags=("odd",) if i % 2 else (),
-                              values=("\u2714" if item.enabled else "", p.name, p.best_sync.label))
+                              values=(CHECK if item.enabled else "", p.name, _sync_text(p.best_sync.name.lower())))
 
     def _provider_settings(self) -> list[ProviderSetting]:
         return [ProviderSetting(iid, bool(self.ptree.set(iid, "on"))) for iid in self.ptree.get_children()]
@@ -278,40 +303,19 @@ class App:
             return
         iid = self.ptree.identify_row(event.y)
         if iid and self.ptree.identify_column(event.x) == "#1":
-            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "\u2714")
+            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else CHECK)
 
     def _ptree_cursor(self, event):
         sep = self.ptree.identify_region(event.x, event.y) == "separator"
         self.ptree.configure(cursor="arrow" if sep else "")
 
-    def _apply_widget_colors(self):
-        p = self.palette
-        self.log.configure(background=p["field"], foreground=p["text"], insertbackground=p["text"],
-                           highlightbackground=p["border_strong"], highlightcolor=p["border_strong"])
-        for tag, key in (("saved", "ok"), ("instrumental", "info"), ("error", "error"),
-                         ("not found", "dim"), ("skipped", "dim")):
-            self.rtree.tag_configure(tag, foreground=p[key])
-        for tree in (self.rtree, self.ptree):
-            tree.tag_configure("odd", background=p["stripe"])
-
-    def _switch_theme(self):
-        name = "dark" if self.v_theme.get() == "Dark" else "light"
-        self.s.theme = name
-        self.palette = theme.apply(self.root, name)
-        self._apply_widget_colors()
-        self._refilter()
-        try:
-            self.s.save()
-        except OSError:
-            pass
-
     def _toggle_selected(self):
         for iid in self.ptree.selection():
-            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else "\u2714")
+            self.ptree.set(iid, "on", "" if self.ptree.set(iid, "on") else CHECK)
 
     def _show_note(self, _event=None):
         sel = self.ptree.selection()
-        self.v_note.set(PROVIDERS[sel[0]].note if sel else "")
+        self.v_note.set(t(f"note.{sel[0]}") if sel else "")
 
     def _move(self, delta: int):
         sel = self.ptree.selection()
@@ -328,22 +332,77 @@ class App:
     def _reset_providers(self):
         self._load_providers([ProviderSetting(p.id, p.id in DEFAULT_ENABLED) for p in all_providers()])
 
+    # -------------------------------------------------------- looks, language
+
+    def _apply_widget_colors(self):
+        p = self.palette
+        self.log.configure(background=p["field"], foreground=p["text"], insertbackground=p["text"],
+                           highlightbackground=p["border_strong"], highlightcolor=p["border_strong"])
+        for tag, key in (("saved", "ok"), ("instrumental", "info"), ("error", "error"),
+                         ("not found", "dim"), ("skipped", "dim")):
+            self.rtree.tag_configure(tag, foreground=p[key])
+        for tree in (self.rtree, self.ptree):
+            tree.tag_configure("odd", background=p["stripe"])
+
+    def _switch_theme(self):
+        self.s.theme = THEME_KEYS[max(0, self.cb_theme.current())]
+        self.palette = theme.apply(self.root, self.s.theme)
+        self._apply_widget_colors()
+        self._refilter()
+        self._save()
+
+    def _switch_language(self):
+        code = LANGUAGES[max(0, self.cb_lang.current())][0]
+        if code == self.s.language:
+            return
+        providers = self._provider_settings()
+        selected_tab = self.notebook.index("current")
+        progress = (self.progress["value"], self.progress["maximum"])
+        log_text = self.log.get("1.0", "end-1c")
+        self._collect()
+        self.s.language = code
+        set_language(code)
+        for child in self.root.winfo_children():
+            child.destroy()
+        self._build()
+        self._apply_widget_colors()
+        self._load_providers(providers)
+        self.notebook.select(selected_tab)
+        self.progress.configure(value=progress[0], maximum=progress[1])
+        if log_text:
+            self._log(log_text)
+        self._refilter()
+        self._update_counts()
+        self._save()
+
+    def _show_state(self, key: str | None = None, **kw):
+        if key is not None:
+            self.state = (key, kw)
+        key, kw = self.state
+        self.v_status.set(t(key, **kw))
+
+    def _save(self):
+        try:
+            self.s.save()
+        except OSError:
+            pass
+
     # ---------------------------------------------------------------- misc
 
     def _browse(self):
-        d = filedialog.askdirectory(initialdir=self.v_folder.get() or None, title="Music folder")
+        d = filedialog.askdirectory(initialdir=self.v_folder.get() or None, title=t("dialog.music"))
         if d:
             self.v_folder.set(os.path.normpath(d))
 
     def _browse_out(self):
-        d = filedialog.askdirectory(initialdir=self.v_outdir.get() or None, title="Save lyrics in")
+        d = filedialog.askdirectory(initialdir=self.v_outdir.get() or None, title=t("dialog.out"))
         if d:
             self.v_outdir.set(os.path.normpath(d))
             self.v_where.set("folder")
 
     def _forget_missed(self):
         NotFoundMemory(0).clear()
-        self._log("Forgot the songs that had no lyrics; they will be looked up again.")
+        self._log(t("log.forgot"))
 
     def _log(self, text: str):
         self.log.configure(state="normal")
@@ -356,7 +415,7 @@ class App:
         s.folder = self.v_folder.get().strip()
         s.recursive = self.v_recursive.get()
         s.providers = self._provider_settings()
-        s.mode = next((k for k, v in MODES.items() if v == self.v_mode.get()), "priority")
+        s.mode = MODE_KEYS[max(0, self.cb_mode.current())]
         try:
             s.duration_tolerance = max(0.5, float(self.v_tol.get()))
         except (tk.TclError, ValueError):
@@ -380,7 +439,6 @@ class App:
         s.overwrite = self.v_overwrite.get()
         s.output_dir = self.v_outdir.get().strip() if self.v_where.get() == "folder" else ""
         s.geometry = self.root.geometry()
-        s.theme = "dark" if self.v_theme.get() == "Dark" else "light"
         return s
 
     # ----------------------------------------------------------------- run
@@ -388,21 +446,18 @@ class App:
     def _start(self):
         s = self._collect()
         if not s.folder or not Path(s.folder).exists():
-            messagebox.showwarning(APP_NAME, "Pick a music folder first.")
+            messagebox.showwarning(APP_NAME, t("warn.folder"))
             return
         if not any(p.enabled for p in s.providers):
-            messagebox.showwarning(APP_NAME, "Switch on at least one provider.")
+            messagebox.showwarning(APP_NAME, t("warn.provider"))
             return
         if not (s.write_lrc or s.write_elrc or s.write_txt != "never"):
-            messagebox.showwarning(APP_NAME, "Choose at least one kind of file to save.")
+            messagebox.showwarning(APP_NAME, t("warn.format"))
             return
         if self.v_where.get() == "folder" and not s.output_dir:
-            messagebox.showwarning(APP_NAME, "Choose the folder to save lyrics in.")
+            messagebox.showwarning(APP_NAME, t("warn.outdir"))
             return
-        try:
-            s.save()
-        except OSError:
-            pass
+        self._save()
         self.rtree.delete(*self.rtree.get_children())
         self.rows.clear()
         self.counts = {}
@@ -410,11 +465,11 @@ class App:
         self.progress.configure(value=0, maximum=1)
         self.b_start.configure(state="disabled")
         self.b_stop.configure(state="normal")
-        self.v_status.set("Working...")
+        self._show_state("state.working")
 
         q = self.events
         self.job = Job(s, on_event=lambda ev: q.put(("event", ev)),
-                       on_progress=lambda d, t: q.put(("progress", (d, t))),
+                       on_progress=lambda d, total: q.put(("progress", (d, total))),
                        on_log=lambda m: q.put(("log", m)))
 
         def run():
@@ -422,7 +477,7 @@ class App:
                 counts = self.job.run()
                 q.put(("done", counts))
             except Exception as e:  # keep the window usable whatever happens
-                q.put(("log", f"Stopped by an error: {e.__class__.__name__}: {e}"))
+                q.put(("log", t("log.crashed", error=f"{e.__class__.__name__}: {e}")))
                 q.put(("done", None))
 
         threading.Thread(target=run, daemon=True).start()
@@ -430,7 +485,7 @@ class App:
     def _stop(self):
         if self.job:
             self.job.stop.set()
-            self.v_status.set("Stopping after the songs in progress...")
+            self._show_state("state.stopping")
             self.b_stop.configure(state="disabled")
 
     def _drain(self):
@@ -442,7 +497,8 @@ class App:
                 elif kind == "progress":
                     done, total = data
                     self.progress.configure(maximum=max(total, 1), value=done)
-                    self.v_status.set(f"{done} of {total} songs")
+                    if not (self.job and self.job.stop.is_set()):
+                        self._show_state("state.progress", done=done, total=total)
                 elif kind == "log":
                     self._log(data)
                 elif kind == "done":
@@ -468,11 +524,15 @@ class App:
         ev, shown = self.rows[iid]
         stripe = ("odd",) if len(self.rtree.get_children()) % 2 else ()
         self.rtree.insert("", "end", iid=iid, tags=(ev.status, *stripe),
-                          values=(shown, ev.status, ev.provider, ev.sync, ev.detail))
+                          values=(shown, t(f"status.{ev.status}"), ev.provider, _sync_text(ev.sync), ev.detail))
 
     def _visible(self, ev: Event) -> bool:
-        wanted = STATUS_FILTER.get(self.v_filter.get())
+        wanted = dict(FILTERS)[self.filter_key]
         return wanted is None or ev.status in wanted
+
+    def _change_filter(self):
+        self.filter_key = FILTERS[max(0, self.cb_filter.current())][0]
+        self._refilter()
 
     def _refilter(self):
         self.rtree.delete(*self.rtree.get_children())
@@ -482,9 +542,9 @@ class App:
 
     def _update_counts(self):
         c = self.counts
-        saved = c.get("saved", 0) + c.get("instrumental", 0)
-        self.v_counts.set(f"Saved {saved}   Not found {c.get('not found', 0)}   "
-                          f"Skipped {c.get('skipped', 0)}   Errors {c.get('error', 0)}")
+        self.v_counts.set(t("results.counts", saved=c.get("saved", 0) + c.get("instrumental", 0),
+                            not_found=c.get("not found", 0), skipped=c.get("skipped", 0),
+                            errors=c.get("error", 0)))
 
     def _finished(self, counts):
         self.b_start.configure(state="normal")
@@ -492,11 +552,11 @@ class App:
         stopped = self.job is not None and self.job.stop.is_set()
         self.job = None
         if counts is None:
-            self.v_status.set("Stopped because of an error, see the log.")
+            self._show_state("state.crashed")
             return
         saved = counts.get("saved", 0) + counts.get("instrumental", 0)
-        self.v_status.set(("Stopped. " if stopped else "Done. ") +
-                          f"Saved lyrics for {saved} songs, {counts.get('not found', 0)} not found.")
+        self._show_state("state.stopped" if stopped else "state.done", saved=saved,
+                         not_found=counts.get("not found", 0))
 
     def _open_row(self, _event):
         sel = self.rtree.selection()
@@ -516,10 +576,8 @@ class App:
     def _close(self):
         if self.job:
             self.job.stop.set()
-        try:
-            self._collect().save()
-        except OSError:
-            pass
+        self._collect()
+        self._save()
         self.root.destroy()
 
 

@@ -12,7 +12,6 @@ class Lrclib(Provider):
     id = "lrclib"
     name = "LRCLIB"
     best_sync = Sync.WORD
-    note = "Biggest open database of synced lyrics, close to 3 million entries, strong on Western music"
 
     def __init__(self, base_url: str = BASE_URL):
         self.base_url = base_url.rstrip("/")

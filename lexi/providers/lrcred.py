@@ -12,7 +12,6 @@ class LrcRed(Provider):
     id = "lrc.red"
     name = "lrc.red"
     best_sync = Sync.WORD
-    note = "Smaller collection of word-by-word lyrics, looked up by ISRC"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         query = f"{track.first_artist} {clean_title(track.title)}" if track.has_artist else clean_title(track.title)

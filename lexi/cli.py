@@ -45,7 +45,7 @@ def _run(args) -> int:
         s.recursive = False
 
     def event(ev):
-        extra = f" [{ev.provider}, {ev.sync}]" if ev.provider else ""
+        extra = f" [{ev.provider}, {ev.sync}]" if ev.provider and ev.sync else (f" [{ev.provider}]" if ev.provider else "")
         print(f"{ev.status:12} {ev.path}{extra} {ev.detail}".rstrip())
 
     counts = Job(s, event, lambda done, total: None, print, retry_missed=args.retry).run()

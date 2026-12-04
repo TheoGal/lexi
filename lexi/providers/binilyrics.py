@@ -12,7 +12,6 @@ class BiniLyrics(Provider):
     id = "binilyrics"
     name = "BiniLyrics"
     best_sync = Sync.WORD
-    note = "Smaller collection of word-by-word lyrics"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         if track.has_artist:

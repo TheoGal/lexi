@@ -23,7 +23,6 @@ class KuGou(Provider):
     id = "kugou"
     name = "KuGou"
     best_sync = Sync.WORD
-    note = "Large Chinese streaming catalog with Western music too, often word-by-word"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         if not track.has_artist:

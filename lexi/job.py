@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import library, writer
 from .engine import Engine
+from .i18n import t
 from .memory import NotFoundMemory
 from .providers import Options, all_providers
 from .settings import Settings
@@ -20,7 +21,7 @@ class Event:
     status: str  # "saved", "not found", "skipped", "error", "instrumental"
     detail: str = ""
     provider: str = ""
-    sync: str = ""
+    sync: str = ""  # "word", "line" or "plain"
 
 
 def build_engine(s: Settings, log=None) -> Engine:
@@ -52,20 +53,20 @@ class Job:
         root = Path(s.folder)
         counts = {"saved": 0, "instrumental": 0, "not found": 0, "skipped": 0, "error": 0}
         if not root.exists():
-            self.on_log(f"Folder not found: {root}")
+            self.on_log(t("log.folder_missing", path=root))
             return counts
         engine = build_engine(s, log=self.on_log)
         if not engine.providers:
-            self.on_log("No providers are switched on.")
+            self.on_log(t("log.no_providers"))
             return counts
         wopts = write_options(s)
         memory = NotFoundMemory(s.remember_days)
         scan_root = root if root.is_dir() else root.parent
 
-        self.on_log("Looking for audio files...")
+        self.on_log(t("log.scanning"))
         files = list(library.scan(root, s.recursive))
         total = len(files)
-        self.on_log(f"Found {total} audio files.")
+        self.on_log(t("log.found", count=total))
         done = 0
         self.on_progress(done, total)
 
@@ -77,12 +78,12 @@ class Job:
             if s.skip_existing and not s.overwrite and writer.existing(base):
                 counts["skipped"] += 1
                 done += 1
-                self.on_event(Event(path, "skipped", "already has lyrics"))
+                self.on_event(Event(path, "skipped", t("detail.has_lyrics")))
                 continue
             if not self.retry_missed and memory.recently_missed(path):
                 counts["skipped"] += 1
                 done += 1
-                self.on_event(Event(path, "skipped", f"no lyrics found in the last {s.remember_days} days"))
+                self.on_event(Event(path, "skipped", t("detail.recent_miss", days=s.remember_days)))
                 continue
             todo.append((path, base))
         self.on_progress(done, total)
@@ -90,13 +91,13 @@ class Job:
         def work(item):
             path, base = item
             if self.stop.is_set():
-                return Event(path, "skipped", "stopped")
+                return Event(path, "skipped", t("detail.stopped"))
             try:
                 track = library.read_track(path)
             except Exception as e:
-                return Event(path, "error", f"could not read tags: {e}")
+                return Event(path, "error", t("detail.tags", error=e))
             if not track.title:
-                return Event(path, "error", "no title")
+                return Event(path, "error", t("detail.no_title"))
             result = engine.find(track)
             if not result.found:
                 if not result.errors:
@@ -108,15 +109,16 @@ class Job:
             files_to_write = writer.plan(result.lyrics, wopts)
             if result.lyrics.instrumental and not files_to_write:
                 memory.mark(path)
-                return Event(path, "instrumental", "nothing written", result.provider)
+                return Event(path, "instrumental", t("detail.nothing_written"), result.provider)
             try:
                 written = writer.write(base, files_to_write, wopts.overwrite)
             except OSError as e:
-                return Event(path, "error", f"could not write: {e}")
+                return Event(path, "error", t("detail.write", error=e))
             memory.forget(path)
-            exts = ", ".join(p.suffix for p in written) or "nothing new"
+            exts = ", ".join(p.suffix for p in written) or t("detail.nothing_new")
             status = "instrumental" if result.lyrics.instrumental else "saved"
-            return Event(path, status, exts, result.provider, result.lyrics.sync.label)
+            sync = "" if result.lyrics.instrumental else result.lyrics.sync.name.lower()
+            return Event(path, status, exts, result.provider, sync)
 
         threads = max(1, min(int(s.threads), 8))
         try:

@@ -21,7 +21,6 @@ class Genie(Provider):
     id = "genie"
     name = "Genie Music"
     best_sync = Sync.LINE
-    note = "Korean songs only, line-by-line. Off by default"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         if not track.has_artist:

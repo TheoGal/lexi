@@ -52,6 +52,7 @@ class Settings:
     remember_days: int = 7
     geometry: str = ""
     theme: str = "light"
+    language: str = "en"
 
     def save(self) -> None:
         path = config_dir() / "settings.json"

@@ -186,3 +186,10 @@ def test_cjk_credits_and_placeholders():
     assert [l.text for l in lyrics.lines] == ["Real line"]
     assert is_placeholder(parse_krc("[0,1000]<0,500,0>纯音乐，请欣赏"))
     assert not is_placeholder(lrc.parse("[00:01.00]A\n[00:02.00]B\n[00:03.00]C\n[00:04.00]instrumental break"))
+
+
+def test_translations_complete():
+    from lexi.i18n import EL, EN
+    assert set(EN) == set(EL)
+    for key in EN:
+        assert EN[key].count("{") == EL[key].count("{"), key

@@ -19,7 +19,6 @@ class NetEase(Provider):
     id = "netease"
     name = "NetEase"
     best_sync = Sync.WORD
-    note = "Huge streaming catalog, Chinese and a lot of Western pop, often word-by-word"
 
     def fetch(self, track: TrackInfo, opts: Options) -> Lyrics | None:
         if not track.has_artist:
