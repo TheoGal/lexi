@@ -6,6 +6,10 @@
 
 <p align="center"><a href="#ελληνικά">Ελληνικά</a></p>
 
+<p align="center">
+  <img src="assets/screenshot-en.png" alt="Lexi screenshot">
+</p>
+
 > Vibe-coded: this app was written with AI (Claude), tested and directed by me.
 
 Downloads lyrics for a music folder on Windows, using the same providers as the
@@ -55,6 +59,10 @@ Lexi.exe probe --artist "Queen" --title "Bohemian Rhapsody" --duration 355
 ---
 
 ## Ελληνικά
+
+<p align="center">
+  <img src="assets/screenshot-el.png" alt="Στιγμιότυπο του Lexi">
+</p>
 
 > Vibe-coded: η εφαρμογή γράφτηκε με τη βοήθεια AI (Claude), με δική μου καθοδήγηση και δοκιμές.
 
