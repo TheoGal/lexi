@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import APP_NAME, theme
+from .theme import px
 from .i18n import LANGUAGES, set_language, t
 from .job import Event, Job
 from .memory import NotFoundMemory
@@ -39,6 +40,7 @@ def _sync_text(code: str) -> str:
 
 class App:
     def __init__(self, root: tk.Tk):
+        theme.init_scale(root)
         self.root = root
         self.s = Settings.load()
         set_language(self.s.language)
@@ -49,14 +51,14 @@ class App:
         self.filter_key = "all"
         self.state = ("state.idle", {})
 
-        root.minsize(1040, 700)
+        root.minsize(px(1040), px(700))
         if self.s.geometry:
             try:
                 root.geometry(self.s.geometry)
             except tk.TclError:
                 pass
         else:
-            root.geometry("1200x760")
+            root.geometry(f"{px(1200)}x{px(760)}")
         icon = _resource("assets/lexi.ico")
         if sys.platform == "win32" and icon.exists():
             try:
@@ -104,20 +106,20 @@ class App:
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
 
-        top = ttk.Frame(root, padding=(14, 12, 14, 6))
+        top = ttk.Frame(root, padding=px(14, 12, 14, 6))
         top.grid(row=0, column=0, sticky="ew")
         top.columnconfigure(1, weight=1)
-        ttk.Label(top, text=t("top.folder")).grid(row=0, column=0, padx=(0, 8))
+        ttk.Label(top, text=t("top.folder")).grid(row=0, column=0, padx=px(0, 8))
         ttk.Entry(top, textvariable=self.v_folder).grid(row=0, column=1, sticky="ew")
-        ttk.Button(top, text=t("top.browse"), command=self._browse, style="Bar.TButton").grid(row=0, column=2, padx=8)
+        ttk.Button(top, text=t("top.browse"), command=self._browse, style="Bar.TButton").grid(row=0, column=2, padx=px(8))
         ttk.Checkbutton(top, text=t("top.subfolders"), variable=self.v_recursive,
                         style="Top.TCheckbutton").grid(row=0, column=3)
-        ttk.Label(top, text=t("top.theme")).grid(row=0, column=4, padx=(24, 6))
+        ttk.Label(top, text=t("top.theme")).grid(row=0, column=4, padx=px(24, 6))
         self.cb_theme = self._combo(top, [t(f"theme.{k}") for k in THEME_KEYS],
                                     THEME_KEYS.index(self.s.theme) if self.s.theme in THEME_KEYS else 0,
                                     self._switch_theme, width=9)
         self.cb_theme.grid(row=0, column=5)
-        ttk.Label(top, text=t("top.language")).grid(row=0, column=6, padx=(16, 6))
+        ttk.Label(top, text=t("top.language")).grid(row=0, column=6, padx=px(16, 6))
         codes = [c for c, _ in LANGUAGES]
         self.cb_lang = self._combo(top, [name for _, name in LANGUAGES],
                                    codes.index(self.s.language) if self.s.language in codes else 0,
@@ -125,30 +127,30 @@ class App:
         self.cb_lang.grid(row=0, column=7)
 
         body = ttk.Frame(root)
-        body.grid(row=1, column=0, sticky="nsew", padx=14, pady=6)
+        body.grid(row=1, column=0, sticky="nsew", padx=px(14), pady=px(6))
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        self.notebook = ttk.Notebook(body, width=LEFT_WIDTH)
+        self.notebook = ttk.Notebook(body, width=px(LEFT_WIDTH))
         self.notebook.add(self._providers_tab(self.notebook), text=t("tab.providers"))
         self.notebook.add(self._files_tab(self.notebook), text=t("tab.files"))
         self.notebook.add(self._matching_tab(self.notebook), text=t("tab.matching"))
         self.notebook.grid(row=0, column=0, sticky="ns")
-        self._results(body).grid(row=0, column=1, sticky="nsew", padx=(14, 0))
+        self._results(body).grid(row=0, column=1, sticky="nsew", padx=px(14, 0))
 
-        bottom = ttk.Frame(root, padding=(14, 6, 14, 12))
+        bottom = ttk.Frame(root, padding=px(14, 6, 14, 12))
         bottom.grid(row=2, column=0, sticky="ew")
         bottom.columnconfigure(0, weight=1)
         self.progress = ttk.Progressbar(bottom, mode="determinate")
-        self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 12))
+        self.progress.grid(row=0, column=0, sticky="ew", padx=px(0, 12))
         running = self.job is not None
         self.b_start = ttk.Button(bottom, text=t("btn.start"), command=self._start, style="Accent.TButton",
                                   state="disabled" if running else "normal")
         self.b_start.grid(row=0, column=1)
         self.b_stop = ttk.Button(bottom, text=t("btn.stop"), command=self._stop, style="Bar.TButton",
                                  state="normal" if running and not self.job.stop.is_set() else "disabled")
-        self.b_stop.grid(row=0, column=2, padx=(8, 0))
+        self.b_stop.grid(row=0, column=2, padx=px(8, 0))
         info = ttk.Frame(bottom)
-        info.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        info.grid(row=1, column=0, columnspan=3, sticky="ew", pady=px(6, 0))
         ttk.Label(info, textvariable=self.v_status, style="Status.TLabel").pack(side="left")
         ttk.Label(info, textvariable=self.v_counts, style="Status.TLabel").pack(side="right")
         self._show_state()
@@ -161,18 +163,18 @@ class App:
         return cb
 
     def _providers_tab(self, parent):
-        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
+        f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
         ttk.Label(f, text=t("providers.help"), justify="left", style="Muted.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+            row=0, column=0, columnspan=2, sticky="w", pady=px(0, 8))
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
         for col, key, width, anchor in (("on", "col.on", 74, "center"), ("name", "col.provider", 104, "w"),
                                         ("timing", "col.best", 122, "w")):
             self.ptree.heading(col, text=t(key))
-            self.ptree.column(col, width=width, minwidth=width, anchor=anchor, stretch=False)
+            self.ptree.column(col, width=px(width), minwidth=px(width), anchor=anchor, stretch=False)
         self.ptree.grid(row=1, column=0, sticky="nsw")
         self.ptree.bind("<Motion>", self._ptree_cursor)
         self.ptree.bind("<Button-1>", self._ptree_click)
@@ -180,78 +182,78 @@ class App:
         self.ptree.bind("<<TreeviewSelect>>", self._show_note)
 
         side = ttk.Frame(f, style="Surface.TFrame")
-        side.grid(row=1, column=1, sticky="n", padx=(10, 0))
+        side.grid(row=1, column=1, sticky="n", padx=px(10, 0))
         side.columnconfigure(0, weight=1)
-        ttk.Button(side, text=t("btn.up"), command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        ttk.Button(side, text=t("btn.down"), command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        ttk.Button(side, text=t("btn.up"), command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=px(0, 6))
+        ttk.Button(side, text=t("btn.down"), command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=px(0, 14))
         ttk.Button(side, text=t("btn.recommended"), command=self._reset_providers).grid(row=2, column=0, sticky="ew")
 
         self.v_note.set("")
-        ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=420, justify="left").grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(6, 10))
+        ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=px(420), justify="left").grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=px(6, 10))
 
         ttk.Label(f, text=t("providers.mode"), style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
         mode = MODE_KEYS.index(self.s.mode) if self.s.mode in MODE_KEYS else 0
         self.cb_mode = self._combo(f, [t(f"mode.{k}") for k in MODE_KEYS], mode, lambda: None, width=48)
-        self.cb_mode.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        self.cb_mode.grid(row=4, column=0, columnspan=2, sticky="ew", pady=px(4, 0))
         return f
 
     def _files_tab(self, parent):
-        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
+        f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
 
-        save = ttk.LabelFrame(f, text=t("files.save"), padding=(10, 4, 10, 8))
+        save = ttk.LabelFrame(f, text=t("files.save"), padding=px(10, 4, 10, 8))
         save.grid(row=0, column=0, sticky="ew")
         ttk.Checkbutton(save, text=t("files.lrc"), variable=self.v_lrc).pack(anchor="w")
         ttk.Checkbutton(save, text=t("files.elrc"), variable=self.v_elrc).pack(anchor="w")
-        ttk.Label(save, text=t("files.txt"), style="Surface.TLabel").pack(anchor="w", pady=(6, 0))
+        ttk.Label(save, text=t("files.txt"), style="Surface.TLabel").pack(anchor="w", pady=px(6, 0))
         for key in TXT_KEYS:
-            ttk.Radiobutton(save, text=t(f"txt.{key}"), value=key, variable=self.v_txt).pack(anchor="w", padx=(12, 0))
-        ttk.Checkbutton(save, text=t("files.gaps"), variable=self.v_gaps).pack(anchor="w", pady=(6, 0))
+            ttk.Radiobutton(save, text=t(f"txt.{key}"), value=key, variable=self.v_txt).pack(anchor="w", padx=px(12, 0))
+        ttk.Checkbutton(save, text=t("files.gaps"), variable=self.v_gaps).pack(anchor="w", pady=px(6, 0))
         ttk.Checkbutton(save, text=t("files.instrumental"), variable=self.v_instr).pack(anchor="w")
 
-        ex = ttk.LabelFrame(f, text=t("files.existing"), padding=(10, 4, 10, 8))
-        ex.grid(row=1, column=0, sticky="ew", pady=(10, 0))
+        ex = ttk.LabelFrame(f, text=t("files.existing"), padding=px(10, 4, 10, 8))
+        ex.grid(row=1, column=0, sticky="ew", pady=px(10, 0))
         ttk.Checkbutton(ex, text=t("files.skip"), variable=self.v_skip).pack(anchor="w")
         ttk.Checkbutton(ex, text=t("files.overwrite"), variable=self.v_overwrite).pack(anchor="w")
 
-        loc = ttk.LabelFrame(f, text=t("files.where"), padding=(10, 4, 10, 10))
-        loc.grid(row=2, column=0, sticky="ew", pady=(10, 0))
+        loc = ttk.LabelFrame(f, text=t("files.where"), padding=px(10, 4, 10, 10))
+        loc.grid(row=2, column=0, sticky="ew", pady=px(10, 0))
         loc.columnconfigure(0, weight=1)
         ttk.Radiobutton(loc, text=t("where.next"), value="next", variable=self.v_where).grid(
             row=0, column=0, columnspan=2, sticky="w")
         ttk.Radiobutton(loc, text=t("where.folder"), value="folder", variable=self.v_where).grid(
-            row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
+            row=1, column=0, columnspan=2, sticky="w", pady=px(0, 4))
         ttk.Entry(loc, textvariable=self.v_outdir).grid(row=2, column=0, sticky="ew")
-        ttk.Button(loc, text=t("top.browse"), command=self._browse_out).grid(row=2, column=1, padx=(8, 0))
+        ttk.Button(loc, text=t("top.browse"), command=self._browse_out).grid(row=2, column=1, padx=px(8, 0))
         return f
 
     def _matching_tab(self, parent):
-        f = ttk.Frame(parent, padding=14, style="Surface.TFrame")
+        f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
         f.columnconfigure(1, weight=1)
         r = 0
 
         def row(label, widget, hint=""):
             nonlocal r
-            ttk.Label(f, text=label, style="Surface.TLabel").grid(row=r, column=0, sticky="w", pady=4)
-            widget.grid(row=r, column=1, sticky="w", padx=(10, 0), pady=4)
+            ttk.Label(f, text=label, style="Surface.TLabel").grid(row=r, column=0, sticky="w", pady=px(4))
+            widget.grid(row=r, column=1, sticky="w", padx=px(10, 0), pady=px(4))
             r += 1
             if hint:
-                ttk.Label(f, text=hint, style="Muted.TLabel", wraplength=420, justify="left").grid(
-                    row=r, column=0, columnspan=2, sticky="w", pady=(0, 6))
+                ttk.Label(f, text=hint, style="Muted.TLabel", wraplength=px(420), justify="left").grid(
+                    row=r, column=0, columnspan=2, sticky="w", pady=px(0, 6))
                 r += 1
 
         row(t("match.tolerance"), ttk.Spinbox(f, from_=1, to=15, increment=1, width=6, textvariable=self.v_tol),
             t("match.tolerance_hint"))
-        ttk.Checkbutton(f, text=t("match.album"), variable=self.v_album).grid(row=r, column=0, columnspan=2, sticky="w", pady=4)
+        ttk.Checkbutton(f, text=t("match.album"), variable=self.v_album).grid(row=r, column=0, columnspan=2, sticky="w", pady=px(4))
         r += 1
         ttk.Checkbutton(f, text=t("match.uncensored"), variable=self.v_uncensored).grid(
-            row=r, column=0, columnspan=2, sticky="w", pady=4)
+            row=r, column=0, columnspan=2, sticky="w", pady=px(4))
         r += 1
         row(t("match.threads"), ttk.Spinbox(f, from_=1, to=8, increment=1, width=6, textvariable=self.v_threads))
         row(t("match.remember"), ttk.Spinbox(f, from_=0, to=90, increment=1, width=6, textvariable=self.v_remember),
             t("match.remember_hint"))
-        ttk.Button(f, text=t("match.forget"), command=self._forget_missed).grid(row=r, column=0, sticky="w", pady=(4, 0))
+        ttk.Button(f, text=t("match.forget"), command=self._forget_missed).grid(row=r, column=0, sticky="w", pady=px(4, 0))
         return f
 
     def _results(self, parent):
@@ -260,27 +262,27 @@ class App:
         f.rowconfigure(1, weight=1)
 
         bar = ttk.Frame(f)
-        bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 6))
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=px(0, 6))
         ttk.Label(bar, text=t("results.show")).pack(side="left")
         keys = [k for k, _ in FILTERS]
         self.cb_filter = self._combo(bar, [t(f"filter.{k}") for k in keys], keys.index(self.filter_key),
                                      self._change_filter, width=14)
-        self.cb_filter.pack(side="left", padx=(6, 12))
+        self.cb_filter.pack(side="left", padx=px(6, 12))
 
         cols = (("file", "col.song", 250), ("result", "col.result", 165), ("provider", "col.provider", 90),
                 ("timing", "col.timing", 120), ("details", "col.details", 120))
         self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings")
         for key, label, width in cols:
             self.rtree.heading(key, text=t(label))
-            self.rtree.column(key, width=width, minwidth=60, stretch=key in ("file", "details"))
+            self.rtree.column(key, width=px(width), minwidth=px(60), stretch=key in ("file", "details"))
         self.rtree.grid(row=1, column=0, sticky="nsew")
         sb = ttk.Scrollbar(f, orient="vertical", command=self.rtree.yview)
         sb.grid(row=1, column=1, sticky="ns")
         self.rtree.configure(yscrollcommand=sb.set)
         self.rtree.bind("<Double-1>", self._open_row)
         self.log = tk.Text(f, height=5, wrap="word", state="disabled", relief="flat", borderwidth=0,
-                           font="TkDefaultFont", padx=8, pady=6, highlightthickness=1)
-        self.log.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+                           font="TkDefaultFont", padx=px(8), pady=px(6), highlightthickness=1)
+        self.log.grid(row=2, column=0, columnspan=2, sticky="ew", pady=px(8, 0))
         return f
 
     # ------------------------------------------------------------ providers

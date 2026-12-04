@@ -28,6 +28,19 @@ PALETTES = {
 
 
 _IMAGES: dict[str, tk.PhotoImage] = {}
+SCALE = 1.0
+
+
+def init_scale(root: tk.Misc) -> None:
+    """Sizes are written for 100% Windows scaling; this follows the real one."""
+    global SCALE
+    SCALE = max(1.0, root.winfo_fpixels("1i") / 96)
+
+
+def px(*values: float):
+    """Scales pixel sizes: one value gives an int, several give a tuple."""
+    out = tuple(round(v * SCALE) for v in values)
+    return out[0] if len(out) == 1 else out
 
 
 def _hex(c: str) -> tuple[int, int, int]:
@@ -152,7 +165,7 @@ def _button_elements(root, style, name, p, scale):
                 ("pressed", img(press, border, "pressed")),
                 ("active", img(hover, border, "active")),
                 ("focus", img(fill, p["accent"] if place != "accent" else border, "focus")),
-                border=r + 2, padding=2, sticky="nsew")
+                border=r + 2, padding=px(2), sticky="nsew")
         style.layout(style_name, [(element, {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
         # Corners are transparent and show the widget background: match what is behind.
@@ -198,6 +211,7 @@ def _indicator_elements(root, style, name, p):
 
 
 def apply(root: tk.Tk, name: str) -> dict:
+    init_scale(root)
     p = PALETTES.get(name, PALETTES["light"])
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -225,7 +239,7 @@ def apply(root: tk.Tk, name: str) -> dict:
     style.configure("Status.TLabel", background=p["bg"], foreground=p["muted"])
 
     style.configure("TButton", background=p["button"], foreground=p["text"], bordercolor=p["border_strong"],
-                    lightcolor=p["button"], darkcolor=p["button"], padding=(12, 5))
+                    lightcolor=p["button"], darkcolor=p["button"], padding=px(12, 5))
     style.map("TButton",
               background=[("disabled", p["bg"]), ("pressed", p["button_press"]), ("active", p["button_hover"])],
               lightcolor=[("disabled", p["bg"]), ("pressed", p["button_press"]), ("active", p["button_hover"])],
@@ -233,7 +247,7 @@ def apply(root: tk.Tk, name: str) -> dict:
               bordercolor=[("disabled", p["border"]), ("focus", p["accent"])])
     style.configure("Accent.TButton", background=p["accent"], foreground=p["accent_text"],
                     bordercolor=p["accent"], lightcolor=p["accent"], darkcolor=p["accent"],
-                    padding=(22, 6), font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"))
+                    padding=px(22, 6), font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"))
     style.map("Accent.TButton",
               background=[("disabled", p["button"]), ("pressed", p["accent_hover"]), ("active", p["accent_hover"])],
               lightcolor=[("disabled", p["button"]), ("active", p["accent_hover"])],
@@ -244,7 +258,7 @@ def apply(root: tk.Tk, name: str) -> dict:
     for widget in ("TCheckbutton", "TRadiobutton"):
         style.configure(widget, background=p["surface"], foreground=p["text"],
                         indicatorbackground=p["field"], indicatorforeground=p["check"],
-                        indicatormargin=(0, 2, 8, 2), padding=(2, 2), bordercolor=p["border_strong"],
+                        indicatormargin=px(0, 2, 8, 2), padding=px(2, 2), bordercolor=p["border_strong"],
                         upperbordercolor=p["border_strong"], lowerbordercolor=p["border_strong"])
         style.map(widget,
                   background=[("active", p["surface"])],
@@ -257,7 +271,7 @@ def apply(root: tk.Tk, name: str) -> dict:
     for widget in ("TEntry", "TSpinbox", "TCombobox"):
         style.configure(widget, fieldbackground=p["field"], foreground=p["text"], bordercolor=p["border_strong"],
                         lightcolor=p["field"], darkcolor=p["field"], background=p["button"],
-                        arrowcolor=p["text"], padding=(6, 4), insertcolor=p["text"])
+                        arrowcolor=p["text"], padding=px(6, 4), insertcolor=p["text"])
         style.map(widget, bordercolor=[("focus", p["accent"])], lightcolor=[("focus", p["field"])],
                   fieldbackground=[("readonly", p["field"]), ("disabled", p["bg"])],
                   foreground=[("readonly", p["text"]), ("disabled", p["disabled"])],
@@ -272,15 +286,15 @@ def apply(root: tk.Tk, name: str) -> dict:
 
     style.configure("TNotebook", background=p["bg"], bordercolor=p["border_strong"], lightcolor=p["surface"],
                     darkcolor=p["surface"], tabmargins=(0, 0, 0, 0), tabposition="nw")
-    style.configure("TNotebook.Tab", padding=(16, 6))
+    style.configure("TNotebook.Tab", padding=px(16, 6))
     style.configure("TNotebook.Tab", background=p["tab"], foreground=p["muted"], bordercolor=p["border"],
-                    lightcolor=p["tab"], darkcolor=p["tab"], padding=(16, 6))
+                    lightcolor=p["tab"], darkcolor=p["tab"], padding=px(16, 6))
     style.map("TNotebook.Tab",
               background=[("selected", p["surface"]), ("active", p["button_hover"])],
               lightcolor=[("selected", p["surface"])],
               darkcolor=[("selected", p["surface"])],
               foreground=[("selected", p["text"])],
-              padding=[("selected", (16, 6))],
+              padding=[("selected", px(16, 6))],
               expand=[("selected", (0, 0, 0, 0))])
 
     style.configure("TLabelframe", background=p["surface"], bordercolor=p["border"],
@@ -289,21 +303,21 @@ def apply(root: tk.Tk, name: str) -> dict:
                     font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"))
 
     style.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["text"],
-                    bordercolor=p["border_strong"], lightcolor=p["field"], darkcolor=p["field"], rowheight=26)
+                    bordercolor=p["border_strong"], lightcolor=p["field"], darkcolor=p["field"], rowheight=px(26))
     style.map("Treeview", background=[("selected", p["select"])], foreground=[("selected", p["select_text"])])
     style.configure("Treeview.Heading", background=p["heading"], foreground=p["text"], bordercolor=p["border"],
-                    lightcolor=p["heading"], darkcolor=p["heading"], relief="flat", padding=(6, 5),
+                    lightcolor=p["heading"], darkcolor=p["heading"], relief="flat", padding=px(6, 5),
                     font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"))
     style.map("Treeview.Heading", background=[("active", p["button_hover"])])
 
     style.configure("TProgressbar", background=p["accent"], troughcolor=p["trough"], bordercolor=p["border"],
-                    lightcolor=p["accent"], darkcolor=p["accent"], thickness=10)
+                    lightcolor=p["accent"], darkcolor=p["accent"], thickness=px(10))
     style.configure("Vertical.TScrollbar", background=p["button"], troughcolor=p["field"],
                     bordercolor=p["border"], lightcolor=p["button"], darkcolor=p["button"],
                     arrowcolor=p["muted"], gripcount=0)
     style.map("Vertical.TScrollbar", background=[("active", p["button_hover"])])
     style.configure("TSeparator", background=p["border"])
-    scale = root.winfo_fpixels("1i") / 96
+    scale = SCALE
     _button_elements(root, style, name, p, scale)
     _tab_elements(root, style, name, p, scale)
     return p
