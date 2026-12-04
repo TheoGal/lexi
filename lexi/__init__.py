@@ -2,5 +2,5 @@
 Navidrome lyrics plugin (https://github.com/J0R6IT0/navidrome-lyrics-plugin).
 """
 
-__version__ = "1.1.0"
+__version__ = "dev"  # releases get the version from their tag
 APP_NAME = "Lexi"

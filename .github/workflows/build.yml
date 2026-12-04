@@ -47,6 +47,15 @@ jobs:
             '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
           }
 
+      - name: Use the tag as version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          (Get-Content lexi/__init__.py) -replace '__version__ = ".*"', "__version__ = `"$version`"" |
+            Set-Content lexi/__init__.py -Encoding utf8
+          Select-String -Path lexi/__init__.py -Pattern "__version__"
+
       - name: Build Lexi.exe
         run: >
           pyinstaller --noconfirm --onefile --windowed --name Lexi
