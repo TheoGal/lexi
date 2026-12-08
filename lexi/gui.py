@@ -126,8 +126,9 @@ class App:
         body.rowconfigure(0, weight=1)
         self.notebook = ttk.Notebook(body, width=px(LEFT_WIDTH))
         self.notebook.add(self._providers_tab(self.notebook), text=t("tab.providers"))
-        self.notebook.add(self._files_tab(self.notebook), text=t("tab.files"))
-        self.notebook.add(self._matching_tab(self.notebook), text=t("tab.matching"))
+        self._canvases = []
+        self.notebook.add(self._scrollable(self.notebook, self._files_tab), text=t("tab.files"))
+        self.notebook.add(self._scrollable(self.notebook, self._matching_tab), text=t("tab.matching"))
         self.notebook.grid(row=0, column=0, sticky="ns")
         self._results(body).grid(row=0, column=1, sticky="nsew", padx=px(14, 0))
 
@@ -156,25 +157,73 @@ class App:
         cb.bind("<<ComboboxSelected>>", lambda e: on_change())
         return cb
 
+    def _scrollable(self, parent, build):
+        """A tab whose content scrolls when the window is too short for it."""
+        outer = ttk.Frame(parent, style="Surface.TFrame")
+        outer.rowconfigure(0, weight=1)
+        outer.columnconfigure(0, weight=1)
+        canvas = tk.Canvas(outer, width=1, height=px(120), highlightthickness=0, borderwidth=0,
+                           background=self.palette["surface"])
+        canvas.grid(row=0, column=0, sticky="nsew")
+        sb = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=sb.set)
+        inner = build(canvas)
+        win = canvas.create_window(0, 0, window=inner, anchor="nw")
+        self._canvases.append(canvas)
+
+        def sync(_event=None):
+            canvas.configure(scrollregion=(0, 0, inner.winfo_reqwidth(), inner.winfo_reqheight()))
+            if inner.winfo_reqheight() > canvas.winfo_height() > 1:
+                sb.grid(row=0, column=1, sticky="ns")
+            else:
+                sb.grid_remove()
+                canvas.yview_moveto(0)
+
+        def resize(event):
+            canvas.itemconfigure(win, width=event.width)
+            sync()
+
+        def wheel(event):
+            if sb.winfo_ismapped():
+                canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), "units")
+
+        inner.bind("<Configure>", sync)
+        canvas.bind("<Configure>", resize)
+        outer.bind("<Enter>", lambda e: canvas.bind_all("<MouseWheel>", wheel))
+        outer.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
+        return outer
+
     def _providers_tab(self, parent):
         f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
-        f.columnconfigure(0, weight=1)
-        f.rowconfigure(5, weight=1)
+        f.columnconfigure(3, weight=1)
+        f.rowconfigure(1, weight=1)
 
-        self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
+        self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=5,
                                   selectmode="browse")
         for col, key, width, anchor in (("on", "col.on", 74, "center"), ("name", "col.provider", 104, "w"),
                                         ("timing", "col.best", 122, "w")):
             self.ptree.heading(col, text=t(key))
             self.ptree.column(col, width=px(width), minwidth=px(width), anchor=anchor, stretch=False)
-        self.ptree.grid(row=1, column=0, sticky="nw")
+        self.ptree.grid(row=1, column=0, sticky="nsw")
+        psb = ttk.Scrollbar(f, orient="vertical", command=self.ptree.yview)
+        psb.grid(row=1, column=1, sticky="ns")
+
+        def pscroll(first, last):
+            # Only show the scrollbar when some providers are hidden.
+            if float(first) <= 0 and float(last) >= 1:
+                psb.grid_remove()
+            else:
+                psb.grid()
+            psb.set(first, last)
+
+        self.ptree.configure(yscrollcommand=pscroll)
         self.ptree.bind("<Motion>", self._ptree_cursor)
         self.ptree.bind("<Button-1>", self._ptree_click)
         self.ptree.bind("<space>", lambda e: self._toggle_selected())
         self.ptree.bind("<<TreeviewSelect>>", self._show_note)
 
         side = ttk.Frame(f, style="Surface.TFrame")
-        side.grid(row=1, column=1, sticky="n", padx=px(10, 0))
+        side.grid(row=1, column=2, sticky="n", padx=px(10, 0))
         side.columnconfigure(0, weight=1)
         ttk.Button(side, text=t("btn.up"), command=lambda: self._move(-1)).grid(row=0, column=0, sticky="ew", pady=px(0, 6))
         ttk.Button(side, text=t("btn.down"), command=lambda: self._move(1)).grid(row=1, column=0, sticky="ew", pady=px(0, 14))
@@ -182,12 +231,12 @@ class App:
 
         self.v_note.set(t("providers.help"))
         ttk.Label(f, textvariable=self.v_note, style="Muted.TLabel", wraplength=px(440), justify="left").grid(
-            row=2, column=0, columnspan=2, sticky="nw", pady=px(6, 6))
+            row=2, column=0, columnspan=4, sticky="nw", pady=px(6, 6))
 
-        ttk.Label(f, text=t("providers.mode"), style="Surface.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
+        ttk.Label(f, text=t("providers.mode"), style="Surface.TLabel").grid(row=3, column=0, columnspan=4, sticky="w")
         mode = MODE_KEYS.index(self.s.mode) if self.s.mode in MODE_KEYS else 0
         self.cb_mode = self._combo(f, [t(f"mode.{k}") for k in MODE_KEYS], mode, lambda: None, width=48)
-        self.cb_mode.grid(row=4, column=0, columnspan=2, sticky="ew", pady=px(4, 0))
+        self.cb_mode.grid(row=4, column=0, columnspan=4, sticky="ew", pady=px(4, 0))
         return f
 
     def _files_tab(self, parent):
@@ -255,7 +304,8 @@ class App:
     def _results(self, parent):
         f = ttk.Frame(parent)
         f.columnconfigure(0, weight=1)
-        f.rowconfigure(1, weight=1)
+        f.rowconfigure(1, weight=3)
+        f.rowconfigure(3, weight=1)
 
         bar = ttk.Frame(f)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=px(0, 6))
@@ -279,7 +329,7 @@ class App:
             ("details", "col.details", px(160), False),
             ("folder", "col.folder", px(200), True),
         )
-        self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings")
+        self.rtree = ttk.Treeview(f, columns=[c[0] for c in cols], show="headings", height=5)
         for key, label, width, stretch in cols:
             self.rtree.heading(key, text=t(label))
             self.rtree.column(key, width=width, minwidth=px(40), stretch=stretch)
@@ -294,9 +344,9 @@ class App:
         self.rtree.bind("<Leave>", lambda e: self._hide_tip())
         self._tip = None
         self._tip_cell = None
-        self.log = tk.Text(f, height=4, wrap="word", state="disabled", relief="flat", borderwidth=0,
+        self.log = tk.Text(f, height=3, wrap="word", state="disabled", relief="flat", borderwidth=0,
                            font="TkDefaultFont", padx=px(8), pady=px(6), highlightthickness=1)
-        self.log.grid(row=3, column=0, columnspan=2, sticky="ew", pady=px(8, 0))
+        self.log.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=px(8, 0))
         return f
 
     # ------------------------------------------------------------ providers
@@ -359,6 +409,8 @@ class App:
             self.rtree.tag_configure(tag, foreground=p[key])
         for tree in (self.rtree, self.ptree):
             tree.tag_configure("odd", background=p["stripe"])
+        for canvas in self._canvases:
+            canvas.configure(background=p["surface"])
 
     def _switch_theme(self):
         self.s.theme = THEME_KEYS[max(0, self.cb_theme.current())]
@@ -381,7 +433,7 @@ class App:
         max_w = root.winfo_screenwidth() - px(16)
         max_h = root.winfo_screenheight() - px(90)
         m = re.match(r"(\d+)x(\d+)([+-]-?\d+)?([+-]-?\d+)?$", saved or "")
-        w, h = (int(m.group(1)), int(m.group(2))) if m else (px(1180), need)
+        w, h = (int(m.group(1)), int(m.group(2))) if m else (px(1180), min(px(640), max_h))
         w, h = min(max(w, px(980)), max_w), min(max(h, need), max(max_h, need))
         x = int(m.group(3).lstrip("+")) if m and m.group(3) else None
         y = int(m.group(4).lstrip("+")) if m and m.group(4) else None
