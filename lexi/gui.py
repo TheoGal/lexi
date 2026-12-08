@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -51,14 +52,6 @@ class App:
         self.filter_key = "all"
         self.state = ("state.idle", {})
 
-        root.minsize(px(980), px(620))
-        if self.s.geometry:
-            try:
-                root.geometry(self.s.geometry)
-            except tk.TclError:
-                pass
-        else:
-            root.geometry(f"{px(1180)}x{px(640)}")
         icon = _resource("assets/lexi.ico")
         if sys.platform == "win32" and icon.exists():
             try:
@@ -71,6 +64,7 @@ class App:
         self._build()
         self._apply_widget_colors()
         self._load_providers(self.s.providers)
+        self._fit_window(self.s.geometry or "")
         root.protocol("WM_DELETE_WINDOW", self._close)
         root.after(100, self._drain)
 
@@ -165,7 +159,7 @@ class App:
     def _providers_tab(self, parent):
         f = ttk.Frame(parent, padding=px(14), style="Surface.TFrame")
         f.columnconfigure(0, weight=1)
-        f.rowconfigure(1, weight=1)
+        f.rowconfigure(5, weight=1)
 
         self.ptree = ttk.Treeview(f, columns=("on", "name", "timing"), show="headings", height=11,
                                   selectmode="browse")
@@ -173,7 +167,7 @@ class App:
                                         ("timing", "col.best", 122, "w")):
             self.ptree.heading(col, text=t(key))
             self.ptree.column(col, width=px(width), minwidth=px(width), anchor=anchor, stretch=False)
-        self.ptree.grid(row=1, column=0, sticky="nsw")
+        self.ptree.grid(row=1, column=0, sticky="nw")
         self.ptree.bind("<Motion>", self._ptree_cursor)
         self.ptree.bind("<Button-1>", self._ptree_click)
         self.ptree.bind("<space>", lambda e: self._toggle_selected())
@@ -373,6 +367,31 @@ class App:
         self._refilter()
         self._save()
 
+    def _fit_window(self, saved: str | None = None):
+        """The minimum height is what the content needs; the window never starts taller than the screen."""
+        root = self.root
+        root.update_idletasks()
+        need = root.winfo_reqheight()
+        root.minsize(px(980), need)
+        if root.winfo_height() < need:
+            root.geometry(f"{max(root.winfo_width(), px(980))}x{need}")
+        if saved is None:
+            return
+        # Leave room for the title bar and the taskbar.
+        max_w = root.winfo_screenwidth() - px(16)
+        max_h = root.winfo_screenheight() - px(90)
+        m = re.match(r"(\d+)x(\d+)([+-]-?\d+)?([+-]-?\d+)?$", saved or "")
+        w, h = (int(m.group(1)), int(m.group(2))) if m else (px(1180), need)
+        w, h = min(max(w, px(980)), max_w), min(max(h, need), max(max_h, need))
+        x = int(m.group(3).lstrip("+")) if m and m.group(3) else None
+        y = int(m.group(4).lstrip("+")) if m and m.group(4) else None
+        if x is None or y is None:
+            root.geometry(f"{w}x{h}")
+            return
+        x = min(max(x, 0), max(0, root.winfo_screenwidth() - w))
+        y = min(max(y, 0), max(0, root.winfo_screenheight() - px(90) - h))
+        root.geometry(f"{w}x{h}+{x}+{y}")
+
     def _switch_language(self):
         code = LANGUAGES[max(0, self.cb_lang.current())][0]
         if code == self.s.language:
@@ -389,6 +408,7 @@ class App:
         self._build()
         self._apply_widget_colors()
         self._load_providers(providers)
+        self._fit_window()
         self.notebook.select(selected_tab)
         self.progress.configure(value=progress[0], maximum=progress[1])
         if log_text:
