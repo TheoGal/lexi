@@ -316,6 +316,10 @@ def apply(root: tk.Tk, name: str) -> dict:
                     bordercolor=p["border"], lightcolor=p["button"], darkcolor=p["button"],
                     arrowcolor=p["muted"], gripcount=0)
     style.map("Vertical.TScrollbar", background=[("active", p["button_hover"])])
+    style.configure("Horizontal.TScrollbar", background=p["button"], troughcolor=p["field"],
+                    bordercolor=p["border"], lightcolor=p["button"], darkcolor=p["button"],
+                    arrowcolor=p["muted"], gripcount=0)
+    style.map("Horizontal.TScrollbar", background=[("active", p["button_hover"])])
     style.configure("TSeparator", background=p["border"])
     scale = SCALE
     _button_elements(root, style, name, p, scale)
